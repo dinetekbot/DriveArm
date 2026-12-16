@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# IDE
+.vscode/
+.idea/
+
+# Simulation outputs
+outputs/
+logs/
+recordings/
+MUJOCO_LOG.TXT
+
+# Machine learning
+datasets/
+checkpoints/
+wandb/
+*.pt
+*.pth
+*.safetensors
+*.onnx
+
+# Temporary files
+*.tmp
+*.log

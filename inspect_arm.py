@@ -29,13 +29,21 @@ def check_mode(client):
         raise SystemExit("Expected simulation mode and sim state source.")
 
 
+def normalized(name):
+    return "".join(c for c in name.casefold() if c.isalnum())
+
+
+def is_test_scene(name):
+    key = normalized(name)
+    return key in {"drivearmtest", "drivearmtestenvironment", "drivearmtestscene"}
+
+
 def discover(client, environment_id):
     envs = client.environments.list()
     if environment_id:
         envs = [e for e in envs if e.uuid == environment_id]
     else:
-        envs = [e for e in envs if "drivearm" in e.name.lower().replace(" ", "")
-                and "test" in e.name.lower()]
+        envs = [e for e in envs if is_test_scene(e.name)]
     for env in envs:
         print("Candidate environment", env.name, env.uuid)
     if len(envs) != 1:
@@ -46,7 +54,7 @@ def discover(client, environment_id):
         if twin.environment_uuid != env.uuid:
             raise SystemExit("Unexpected environment in twin list.")
         asset = client.assets.get(twin.asset_uuid)
-        if asset.registry_id == ASSET:
+        if asset.registry_id == ASSET or asset.registry_id_alias == ASSET:
             matches.append((twin, asset))
     if len(matches) != 1:
         raise SystemExit(f"Expected one {ASSET} twin, found {len(matches)}.")

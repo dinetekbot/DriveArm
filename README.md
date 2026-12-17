@@ -61,8 +61,8 @@ additional simulator, camera or training packages are needed for inspection.
    `CYBERWAVE_API_KEY=...` line in the ignored project `.env`. Keep the
    key out of chat, Git, screenshots and shell history.
 2. An **environment** is a scene. A **twin** is one instance of a catalog
-   asset in that scene. The script looks for one scene containing both
-   DriveArm and test in its name. If necessary, set
+   asset in that scene. The script looks for one test scene matching
+   the naming rules below. If necessary, set
    `CYBERWAVE_ENVIRONMENT_ID` in the shell to the verified test scene UUID.
 3. Run from the repository root with the virtual environment active.
 
@@ -97,3 +97,37 @@ streams joint state and camera feeds to Studio. Evaluate export from the
 existing test scene first. Skip the demo's environment creation step.
 The installed MuJoCo exceeds the documented 3.2.5 minimum. Export,
 asset calibration and runtime compatibility still need verification.
+
+### Reproducible scene setup
+
+Use Python for discovery and setup. Use Studio to check the selected
+workspace, inspect the scene visually and edit placement. Start with
+the owner's existing workspace UUID and the credentials described above.
+
+```bash
+python -m unittest -v
+python setup_scene.py WORKSPACE_UUID
+```
+
+The default preview stops at the first missing resource. Only after
+confirming the workspace and missing resources, run
+`python setup_scene.py WORKSPACE_UUID --apply`. Repeat the preview to
+check the returned IDs. Run one setup process at a time.
+
+- The script never creates a workspace. It scopes projects by workspace
+  UUID itself because SDK 0.7.6 ignores the project list's workspace filter.
+- It checks for an existing test scene before creating a project. Recognized
+  names are DriveArm Test, DriveArm Test Environment and DriveArm Test Scene,
+  ignoring case, spaces and punctuation. An existing scene in another
+  project can be reused with its arm but receives no new twin.
+- Missing resources are created in order under explicit parents, using
+  DriveArm, DriveArm Test and the catalog asset the-robot-studio/so101.
+  Each creation is checked by listing again. A renamed twin is recognized
+  by asset identity. Existing transforms and scene edits stay intact.
+- Ambiguous matches stop setup. If Studio uses unrelated names or the
+  account cannot see all resources, verify IDs before using --apply.
+  For read-only inspection of a differently named scene, set
+  CYBERWAVE_ENVIRONMENT_ID in the shell and run inspect_arm.py.
+- Sequential reuse depends on complete, current SDK listings. There is no
+  atomic lock across clients. After an interrupted write, verify in Studio
+  and preview again before retrying. No motion or simulation start occurs.

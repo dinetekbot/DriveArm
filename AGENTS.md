@@ -69,6 +69,25 @@ Do not install all dependencies in advance.
 - Cyberwave must be meaningfully integrated.
 - All development and evaluation are simulation-only.
 
+## Cyberwave-first development
+
+Cyberwave is a central component of DriveArm. Meaningful use of its
+capabilities is an important competition consideration.
+
+Before implementing a new component:
+
+1. Check official Cyberwave documentation and available assets for
+   existing solutions to the component's requirements.
+2. Prefer Cyberwave assets, scene generation, simulation, SDK,
+   workflows and orchestration when technically appropriate.
+3. If a custom or local implementation is needed, explain which
+   requirements the available Cyberwave options cannot meet.
+4. Document how Cyberwave contributes to project functionality.
+   Avoid duplicate work and integrations used only for display or submission.
+5. Preserve the Physical AI control path. The policy must drive the
+   SO-101 to physically turn the wheel in simulation. Measured wheel
+   rotation must determine vehicle steering.
+
 ## Engineering rules
 
 - Follow an incremental development approach.

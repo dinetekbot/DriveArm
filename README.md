@@ -117,8 +117,10 @@ check the returned IDs. Run one setup process at a time.
 - The script never creates a workspace. It scopes projects by workspace
   UUID itself because SDK 0.7.6 ignores the project list's workspace filter.
 - It checks for an existing test scene before creating a project. Recognized
-  names are DriveArm Test, DriveArm Test Environment and DriveArm Test Scene,
-  ignoring case, spaces and punctuation. An existing scene in another
+  names are DriveArm, DriveArm Test, DriveArm Test Environment and DriveArm Test Scene,
+  ignoring case, spaces and punctuation. The existing DriveArm scene
+  belongs directly to the workspace. It needs no project and is reuse-only.
+  Only scenes with the selected workspace UUID are considered. An existing scene in another
   project can be reused with its arm but receives no new twin.
 - Missing resources are created in order under explicit parents, using
   DriveArm, DriveArm Test and the catalog asset the-robot-studio/so101.

@@ -42,10 +42,10 @@ def setup(cw, workspace_id, apply=False):
 
     def scenes():
         found = [e for e in cw.environments.list()
-                if e.workspace_uuid in (None, workspace_id)
-                and "drivearm" in normalized(e.name) and "test" in normalized(e.name)]
+                if e.workspace_uuid == workspace_id
+                and "drivearm" in normalized(e.name)]
 
-        if any(not is_test_scene(e.name) for e in found):
+        if any(normalized(e.name) != "drivearm" and not is_test_scene(e.name) for e in found):
             raise SystemExit("Similar scene name. Review in Studio.")
         return found
 
@@ -53,6 +53,9 @@ def setup(cw, workspace_id, apply=False):
     candidates = scenes()
     if len(candidates) > 1:
         raise SystemExit("Multiple DriveArm test scenes. Review in Studio.")
+    if candidates and candidates[0].project_uuid is None:
+        print("Workspace-level scene, no project")
+        return reuse_arm(cw, candidates[0], False)
     if candidates:
         parents = [p for p in projects() if p.uuid == candidates[0].project_uuid]
         if len(parents) != 1:
@@ -86,6 +89,12 @@ def setup(cw, workspace_id, apply=False):
     if not scene:
         return
 
+    return reuse_arm(cw, scene, apply and normalized(project.name) == normalized(PROJECT))
+
+
+def reuse_arm(cw, scene, apply):
+    print("Environment", scene.name, scene.uuid)
+
     def arms():
         matches = []
         for twin in cw.twins.list(environment_id=scene.uuid):
@@ -105,8 +114,8 @@ def setup(cw, workspace_id, apply=False):
         return cw.twins.create(asset_id=assets[0].uuid, environment_id=scene.uuid,
                                name="SO-101")
 
-    if normalized(project.name) != normalized(PROJECT) and not arms():
-        raise SystemExit("Existing scene outside DriveArm project. Reuse only.")
+    if not apply and not arms():
+        raise SystemExit("No SO-101 found. Review scene before creation.")
     arm = resolve("SO-101", arms, create_arm, apply)
     if arm:
         return scene.uuid, arm.uuid

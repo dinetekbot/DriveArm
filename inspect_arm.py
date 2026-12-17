@@ -39,11 +39,15 @@ def is_test_scene(name):
 
 
 def discover(client, environment_id):
-    envs = client.environments.list()
+    workspaces = client.workspaces.list()
+    if len(workspaces) != 1:
+        raise SystemExit("Use a key scoped to one workspace.")
+    envs = [e for e in client.environments.list()
+            if e.workspace_uuid == workspaces[0].uuid]
     if environment_id:
         envs = [e for e in envs if e.uuid == environment_id]
     else:
-        envs = [e for e in envs if is_test_scene(e.name)]
+        envs = [e for e in envs if normalized(e.name) == "drivearm" or is_test_scene(e.name)]
     for env in envs:
         print("Candidate environment", env.name, env.uuid)
     if len(envs) != 1:

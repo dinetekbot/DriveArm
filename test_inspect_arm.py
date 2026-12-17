@@ -32,7 +32,8 @@ class InspectionTests(unittest.TestCase):
 
     def test_discovery(self):
         client = Mock()
-        env = SimpleNamespace(name="DriveArm test", uuid="scene")
+        client.workspaces.list.return_value = [SimpleNamespace(uuid="w")]
+        env = SimpleNamespace(name="DriveArm", uuid="scene", workspace_uuid="w")
         client.environments.list.return_value = [env]
         twin = SimpleNamespace(uuid="arm", environment_uuid="scene",
                                name="SO-101", asset_uuid="asset")

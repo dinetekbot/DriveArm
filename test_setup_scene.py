@@ -68,3 +68,16 @@ class SetupTests(unittest.TestCase):
             setup(cw, "w", True)
         for manager in (cw.projects, cw.environments, cw.twins):
             manager.create.assert_called_once()
+
+    def test_workspace_level_drivearm(self):
+        cw = self.cw
+        cw.environments.list.return_value = [
+            Row(name="DriveArm", workspace_uuid=w, project_uuid=None, uuid=w + "-scene")
+            for w in ("other", "w")
+        ]
+        cw.twins.list.return_value = [Row(name="SO-101", uuid="arm",
+                                          asset_uuid="asset", environment_uuid="w-scene")]
+        for apply in (False, True):
+            self.assertEqual(setup(cw, "w", apply), ("w-scene", "arm"))
+        for manager in (cw.projects, cw.environments, cw.twins):
+            manager.create.assert_not_called()

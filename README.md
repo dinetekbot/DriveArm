@@ -47,3 +47,53 @@ Use TheRobotStudio's [SO-101 MJCF and meshes](https://github.com/TheRobotStudio/
 with the default `so101_new_calib.xml` in `scene.xml`. Joint zero is at
 midrange. The legacy calibration uses a horizontally extended pose, so
 the same angle commands would describe a different pose.
+
+## Cyberwave SO-101 inspection (issue #5)
+
+Use the same virtual environment and reinstall the pinned requirements
+after switching branches. The base [Cyberwave SDK](https://github.com/cyberwave-os/cyberwave-python)
+provides scene discovery, robot schemas and simulation telemetry. No
+additional simulator, camera or training packages are needed for inspection.
+
+1. Choose the DriveArm workspace in [Cyberwave](https://cyberwave.com/profile).
+   Its API key authenticates requests with your workspace permissions.
+   Set `CYBERWAVE_API_KEY` in your local environment or put a single
+   `CYBERWAVE_API_KEY=...` line in the ignored project `.env`. Keep the
+   key out of chat, Git, screenshots and shell history.
+2. An **environment** is a scene. A **twin** is one instance of a catalog
+   asset in that scene. The script looks for one scene containing both
+   DriveArm and test in its name. If necessary, set
+   `CYBERWAVE_ENVIRONMENT_ID` in the shell to the verified test scene UUID.
+3. Run from the repository root with the virtual environment active.
+
+```bash
+python -m pip install --no-cache-dir -r requirements.txt
+python -m pip check
+python -m unittest -v test_inspect_arm
+python inspect_arm.py
+```
+
+The script verifies simulation mode and the sim state source. It selects
+one SO-101 by registry ID and fetches it by existing twin UUID. It creates
+nothing, starts no simulator and sends no motion. It prints schema limits
+in radians (None means unavailable) and listens for five seconds. Only
+measured positions tagged sim with Unix timestamps in seconds during the
+sample count. Other clocks, missing timestamps or a stopped simulation
+can leave readings unverified. Client mode alone cannot prove the
+simulator is running.
+
+[Joint control](https://github.com/cyberwave-os/cyberwave-python/blob/main/examples/joints.py)
+and [arm pose](https://github.com/cyberwave-os/cyberwave-python/blob/main/examples/get_pose.py)
+use the same joint state. The SDK can update cached positions on publish.
+A command or cache read alone cannot verify motion. The
+[historical arm example](https://github.com/cyberwave-os/cyberwave-python/blob/7bd43f6d73d388bc8f641681bb29b663b83afbb9/examples/actuate_arm.py)
+creates a twin and sweeps a joint. DriveArm needs an existing instance,
+owner approval, a bounded move, independent feedback and a verified return.
+
+For the next milestone, the official
+[SO-101 MuJoCo demo](https://github.com/cyberwave-os/cyberwave-python/tree/main/examples/so101_mujoco_demo)
+exports a Cyberwave scene and universal schema for local physics, then
+streams joint state and camera feeds to Studio. Evaluate export from the
+existing test scene first. Skip the demo's environment creation step.
+The installed MuJoCo exceeds the documented 3.2.5 minimum. Export,
+asset calibration and runtime compatibility still need verification.

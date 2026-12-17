@@ -1,5 +1,98 @@
 # DriveArm
 
+## Local SO-101 roadster (issue #9)
+
+![DriveArm during a left turn](docs/roadster/roadster.jpg)
+
+| Cockpit at 2.5 s | Road at 4 s | Rear view |
+|---|---|---|
+| ![Arm reaching the wheel](docs/roadster/cockpit.jpg) | ![Road camera](docs/roadster/road.jpg) | ![Rear bodywork](docs/roadster/rear.jpg) |
+
+### Run it
+
+Use the Python environment below. For a new clone, first [prepare the arm](#prepare-the-arm-once)
+using an existing export ZIP or an authorized Cyberwave download. The local
+bundle already contains the export. All vehicle commands run offline.
+
+```bash
+source .venv/bin/activate
+python vehicle.py
+python vehicle.py --viewer --scenario left
+python vehicle.py --viewer --scenario right --camera cockpit
+python vehicle.py --viewer --scenario straight --camera road
+python vehicle.py --viewer --scenario stationary
+python -m unittest -v test_vehicle
+python steering.py
+python falling_ball.py
+```
+
+The builder writes `outputs/cw7/roadster.xml` alongside the meshes.
+Loading that XML alone shows a vehicle at rest. The six-second Python
+replay supplies the shoulder and speed commands and closes automatically.
+To regenerate the four review frames on Fedora with EGL and FFmpeg, run
+`MUJOCO_GL=egl python render_vehicle.py`. JPEGs go to `outputs/`.
+
+### How steering and propulsion work
+
+The existing gripper constraint transfers force to the passive wheel.
+The controller reads the wheel's joint-position sensor each step. Only
+that measurement sets curvature. The arm command has no direct path to
+the knuckle servos. The two front wheels roll freely, and the rear axle
+uses two torque-limited velocity servos. No code moves the chassis by
+writing its position.
+
+- The 350 mm mount-to-peg reach plus 44 mm dash allowance and four
+  115 mm radii give an 854 mm wheelbase. The track is five radii
+  (575 mm). The builder checks the original reach within 1 mm.
+- The chassis has a six-DOF free joint. The arm, plate, wheel bearing
+  and cameras travel with it. Four tires contact the exported ground plane.
+  The vehicle uses standard MuJoCo friction without the bench fixture's
+  extra no-slip iterations to limit creep during stationary steering.
+- The sensor angle is clipped to ±0.36 rad for the mapping. With wheelbase
+  L and track T, curvature k = tan(angle) / L. For side s (+1 left, −1 right)
+  the wheel path factor is f = 1 − sTk/2. Front servo targets are
+  atan(Lk/f), and rear spin targets are speed × f / tire radius.
+  This Ackermann approximation gives the inside front wheel a larger turn
+  and the inside rear wheel a lower speed. Actual tire angles can differ
+  from the targets under load.
+- Each run begins at rest. The shoulder ramps to ±0.09 rad over one
+  second, or stays at zero for straight travel. Moving trials start
+  propulsion at 1.5 s and reach the 0.45 m/s target at 2 s.
+
+### Measured results
+
+MuJoCo 4.1.0, 2 ms steps, independent six-second runs. Coordinates use
++X left and −Y forward at launch. Angles are radians. Speed is mean
+planar chassis speed over the last three seconds.
+
+| Run | Wheel | Front L / R | Final X / Y (m) | Yaw | Speed (m/s) |
+|---|---:|---:|---:|---:|---:|
+| Stationary | +0.26316 | +0.28785 / +0.24202 | −0.0002 / +0.0012 | −0.0010 | 0.0000 |
+| Straight | −0.00001 | 0 / 0 | 0 / −1.8988 | 0 | 0.4494 |
+| Left | +0.26295 | +0.25845 / +0.21130 | +0.6954 / −1.7456 | +0.5219 | 0.4501 |
+| Right | −0.26271 | −0.21111 / −0.25821 | −0.6947 / −1.7459 | −0.5214 | 0.4501 |
+
+All four tires contacted the ground at every 20 ms check after 0.5 s.
+Maximum sampled grasp separation was 0.0134 mm. Stationary tire scrub
+moved the unfixed chassis about 1.2 mm. Tests also check arm-only input
+with a centered wheel, transmission structure, camera attachment, wheel
+spin, turn direction, travel, speed and solver warnings.
+
+### Scope and reuse
+
+The SO-101 uses the Cyberwave export described below. The SDK 0.7.6
+environment manager supports MuJoCo, URDF and USD export. Its asset APIs
+include URDF creation, GLB upload and Cyberwave package import. A round trip
+of the assembled MJCF through Studio, including equality constraints and
+Python steering logic, remains unverified. No uploads or cloud control
+are part of this run.
+
+This is a low-speed test rig. Body panels, gauges, mirrors and scenery
+are visual geometry. The chassis has a simplified collision hull, rigid
+axles, cylindrical tires and no suspension. The grip is pre-secured. The
+road is a straight test strip, and the curved trials are open-loop tests,
+without path following or learning.
+
 ## MuJoCo smoke test
 
 Tested on Fedora 38 with Python 3.11.8. From the repository root, run

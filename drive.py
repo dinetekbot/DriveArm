@@ -214,7 +214,7 @@ def closed():
 
 
 def live(m, args, renderer, course):
-    label = f"{course.split} / {course.kind} / {course.seed}" if course else None
+    label = f"RHT {course.split} / {course.kind} / {course.seed}" if course else None
     ctrl = finger.Steering(args.gain, math.radians(args.dead), args.smooth, args.timeout)
     cam = finger.Camera(args.camera)
     episode = Episode(m, args.record, args.speed, course)

@@ -19,7 +19,7 @@ from lerobot.configs.policies import PreTrainedConfig
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy, SmolVLAConfig
 from safetensors.torch import load_model
 
-from human_dataset import ROOT, STATE, ACTION, IMAGE, read, require
+from policy_data import ROOT, STATE, ACTION, IMAGE, read, require
 
 from fetch_smolvla import BASE, VLM, HASH
 

@@ -1,5 +1,7 @@
 # DriveArm
 
+[First SmolVLA training notebook and paused deployment](TRAINING.md)
+
 [Seeded human driving courses, replay checks and GPU notebook](COURSES.md)
 
 [Human LeRobot v3 dataset and SmolVLA CPU benchmark](LEARNING.md)

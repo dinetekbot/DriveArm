@@ -40,6 +40,53 @@ class Courses(unittest.TestCase):
         with self.assertRaises(ValueError):
             roads.Road.restore(a.metadata() | {"split": "eval"})
 
+    def test_right_lane(self):
+        from xml.etree import ElementTree as ET
+
+        for kind in roads.KINDS:
+            r = roads.Road(kind, "train", 0)
+            np.testing.assert_array_equal(r.center[20], [0, 0])
+            np.testing.assert_allclose(r.lateral(r.divider), r.width, atol=0.0001)
+            world = ET.Element("worldbody")
+            r.draw(world)
+            markings = [g for g in world if g.get("material") == "line"]
+            lines = [
+                (np.fromstring(g.get("pos"), sep=" "), np.fromstring(g.get("size"), sep=" "))
+                for g in markings
+            ]
+            finish = [(pos, size) for pos, size in lines if pos[2] == 0.0024]
+            self.assertEqual(len(finish), 1)
+            np.testing.assert_allclose(finish[0][0][:2], r.center[100])
+            self.assertAlmostEqual(finish[0][1][0], r.width)
+            dashed = np.array([pos[:2] for pos, size in lines if size[0] == 0.014])
+            np.testing.assert_allclose(r.lateral(dashed), r.width, atol=0.0001)
+            edges = np.array([pos[:2] for pos, size in lines if size[0] == 0.022])
+            np.testing.assert_allclose(r.lateral(edges[::2]), -r.width, atol=0.0001)
+            np.testing.assert_allclose(r.lateral(edges[1::2]), 3 * r.width, atol=0.0003)
+
+    def test_tire_events(self):
+        road = roads.Road("straight", "train", 0)
+        for side, tire, boundary in [(1, "fl", "divider"), (-1, "fr", "right edge")]:
+            q = np.zeros((11, 7))
+            q[:, 3] = 1
+            q[3, 0] = side * (road.width - t.vehicle.TRACK / 2 + 0.003)
+            stats = collect.lane_metrics(road, {"qpos": q})
+            info = stats["tires"][tire]
+            self.assertEqual(info["first_s"], 0.006)
+            self.assertAlmostEqual(info["min_clearance_mm"], -3)
+            self.assertEqual(info["boundary"], boundary)
+            with self.assertRaisesRegex(ValueError, "active replay"):
+                collect.require_lane(road, stats, "active replay")
+
+    def test_legacy(self):
+        old = roads.Road("straight", "train", 0, roads.LEGACY)
+        data = old.metadata()
+        data.pop("traffic")
+        self.assertEqual(roads.Road.restore(data).id, old.id)
+        self.assertNotEqual(old.id, roads.Road("straight", "train", 0).id)
+        with self.assertRaises(ValueError):
+            roads.Road.restore(data | {"traffic": roads.TRAFFIC})
+
     def test_render(self):
         frames = []
         for kind in roads.KINDS:
@@ -152,7 +199,8 @@ class Courses(unittest.TestCase):
                 report = json.loads(path.with_suffix(".quality.json").read_text())
                 self.assertTrue(report["accepted"], report)
                 self.assertIsNone(e.save(folder))
+            np.savez(folder / "drive-legacy.npz", kind="straight")
             collect.export(folder, folder / "batch")
             result = json.loads((folder / "batch/manifest.json").read_text())
             self.assertEqual(sorted(len(g["episodes"]) for g in result["groups"].values()), [1, 2])
-            self.assertFalse(result["rejected"])
+            self.assertEqual(list(result["rejected"]), ["drive-legacy.npz"])

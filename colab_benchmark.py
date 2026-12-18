@@ -45,6 +45,7 @@ def main():
     with ZipFile(payload, "w", ZIP_DEFLATED) as z:
         for name in (
             "benchmark_smolvla",
+            "policy_data",
             "fetch_smolvla",
             "human_dataset",
             "teaching",

@@ -1,6 +1,6 @@
 # Human driving courses · [Issue 19](https://github.com/dinetekbot/DriveArm/issues/19)
 
-![Seed 0 training roads through the road camera. Straight and left above, right and S below.](docs/roadster/courses.jpg)
+![Seed 0 training roads through the road camera. Straight and left above, right and S below.](docs/roadster/right-lanes.jpg)
 
 ## Collect a drive
 
@@ -11,8 +11,8 @@ Enable the webcam. Start with a training course.
 MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --road straight --seed 0 --split train --record
 ```
 
-Press C with the index finger upright, then Space. Follow the dashed line to
-the transverse finish stripe. The chassis center must cross it. Practice
+Press C with the index finger upright, then Space. Drive down the middle of the right lane. Keep the dashed divider on your
+left and the solid edge on your right. Aim for the transverse finish stripe. The chassis center must cross it. Practice
 without `--record`. Omit `--road` for the original environment.
 
 | Key | Effect |
@@ -41,7 +41,7 @@ outputs/learning-env/bin/python collect.py --output outputs/lerobot/courses-v1
 outputs/learning-env/bin/python -m unittest -v test_courses test_human_dataset test_drive test_teaching test_vehicle
 ```
 
-Choose a new output directory per export. Both splits need accepted runs.
+Choose a new output directory per export. By default both splits need accepted runs. For an initial training set only, use `collect.py --train-only --output outputs/lerobot/right-v2-01`. This skips evaluation drives and preserves their split assignment.
 The exporter independently repeats replay and writes two LeRobot v3 roots
 with separate statistics. Use only train for model fitting, normalization
 and calibration choices. Reserve eval for final comparisons. The manifest
@@ -49,6 +49,40 @@ maps geometry IDs to source hashes, episode indices and replay results.
 The same road at another speed remains in its original split. Duplicated
 physical trajectories and conflicting layout tags fail validation. Eval
 commands are offline references only. Never supply them to a driving policy.
+
+## Right-hand traffic and old drives
+
+The car starts at the right lane center. The original path now describes
+this lane throughout the bends. At half-width w, the right edge is at −w,
+the divider at +w and the far edge at +3w along the local left normal.
+Both lanes are 2w wide. The 8 m stripe spans only the right lane, perpendicular
+to its direction. The opposing lane has no traffic. No driving assistance
+or change to the vehicle, steering coupling or speed is involved.
+
+New raw recordings carry the traffic version right-v2. Unversioned courses
+restore the original single-v1 layout and camera markings for replay.
+The new exporter lists them separately as incompatible and preserves
+their existing quality reports. Their images show the dashed line in the
+old position. Recollect on the new roads for the right-hand policy, even
+for drives that passed the original checks. The original six motor labels,
+10 Hz observation contract and train/eval seed assignment are unchanged.
+
+To diagnose old or new recordings without writing sidecars, pass one or
+more raw NPZ paths to the inspection command.
+
+```bash
+outputs/finger/venv/bin/python collect.py --inspect outputs/courses/drive-*.npz
+```
+
+The inspector skips direct and corrected replay sidecars. Each stage reports center mean absolute and peak error,
+finish progress and four tire clearances. fl/fr mean front left/right
+and rl/rr mean rear left/right. Negative clearance means outside.
+first_s is the first sampled boundary contact or crossing in simulation
+seconds. For legacy drives legacy_first_s reproduces the earlier 50 Hz
+distance to the closest 10 cm grid point, which includes a small longitudinal
+component. New admission measures perpendicular distance to the nearest
+lane segment every 2 ms. The clearance criterion still refers to projected
+tire centers, not the full rubber width.
 
 ## Geometry and admission
 
@@ -72,7 +106,7 @@ and float32 labels with teaching torque disabled. The initial admission
 thresholds below are engineering choices for review.
 
 - Full valid tracking, complete timing, passive arm and intact grasp.
-- All four tire centers within the edge lines at 50 Hz during teaching and
+- All four tire centers between the divider and right edge at 500 Hz during teaching and
   active replay. Replay must reach at least 7.95 m along the course.
 - Wheel mean absolute error ≤0.010 rad, peak position error ≤50 mm,
   grasp gap below 1 mm, zero limit violations and finite peak arm torque.
@@ -82,7 +116,7 @@ thresholds below are engineering choices for review.
 
 ## Evidence
 
-24 distinct tests passed across the main run and follow-up selector and incomplete-drive checks.
+Tests cover the right-lane spawn, curve offsets, divider, finish stripe, both boundaries, replay admission, legacy isolation and grouped export.
 
 Open-loop mechanical feasibility tests at 0.45 m/s on training seed 0 used
 prescribed wheel references in memory. They produced no training examples.

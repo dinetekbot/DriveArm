@@ -8,24 +8,62 @@ from pathlib import Path
 import numpy as np
 
 import human_dataset as hd
-from roads import Road, FINISH, SPLITS
+from roads import Road, FINISH, SPLITS, LEGACY, TRAFFIC
 import teaching as t
 
 
-def check_path(road, run):
-    # Check the four tire centers, using the chassis quaternion at 50 Hz.
-    q = run["qpos"][::10]
+def lane_metrics(road, run):
+    """Measure both stages independently, including the original v1 acceptance rule."""
+    q = run["qpos"]
     w, x, y, z = q[:, 3:7].T
     yaw = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
     left = np.column_stack((np.cos(yaw), np.sin(yaw)))
     forward = np.column_stack((np.sin(yaw), -np.cos(yaw)))
-    for side, end in t.vehicle.CORNERS.values():
-        tires = q[:, :2] + side * t.vehicle.TRACK / 2 * left - end * t.vehicle.BASE / 2 * forward
-        for block in np.array_split(tires, 1 + len(tires) // 256):
-            delta = block[:, None, :] - road.center
-            d2 = np.sum(delta**2, axis=2).min(axis=1)
-            hd.require(np.all(d2 < road.width**2), "Tire outside lane")
-    return road.locate(q[-1, :2])[0]
+    center = road.lateral(q[:, :2])
+    tires = {}
+    for name, (side, end) in t.vehicle.CORNERS.items():
+        xy = q[:, :2] + side * t.vehicle.TRACK / 2 * left - end * t.vehicle.BASE / 2 * forward
+        lateral = road.lateral(xy)
+        margin = road.width - abs(lateral)
+        outside = np.flatnonzero(margin <= 0)
+        info = dict(min_clearance_mm=float(1000 * margin.min()), outside_samples=len(outside))
+        if len(outside):
+            first = outside[0]
+            info.update(
+                first_s=round(float(first * t.DT), 3),
+                boundary=(
+                    "right edge"
+                    if lateral[first] < 0
+                    else ("divider" if road.traffic == TRAFFIC else "left edge")
+                ),
+            )
+        if road.traffic == LEGACY:
+            # Reproduce the exact v1 nearest-grid-point test for historical reports.
+            delta = xy[::10, None] - road.center
+            hits = np.flatnonzero((delta**2).sum(axis=2).min(axis=1) >= road.width**2)
+            info["legacy_first_s"] = round(float(hits[0] * 10 * t.DT), 3) if len(hits) else None
+        tires[name] = info
+    return dict(
+        progress_m=float(road.locate(q[-1, :2])[0]),
+        center_mae_m=float(abs(center).mean()),
+        center_peak_m=float(abs(center).max()),
+        tires=tires,
+    )
+
+
+def require_lane(road, metrics, stage):
+    key = "legacy_first_s" if road.traffic == LEGACY else "first_s"
+    events = [
+        (item[key], name) for name, item in metrics["tires"].items() if item.get(key) is not None
+    ]
+    if events:
+        when, name = min(events)
+        raise ValueError(f"Tire outside lane during {stage}: {name} at {when:.3f} s")
+    return metrics["progress_m"]
+
+
+def check_path(road, run):
+    return require_lane(road, lane_metrics(road, run), "path")
 
 
 def gate(stats):
@@ -56,11 +94,18 @@ def assess(path, m=None):
         stats = t.metrics(m, data, played)
         json.dumps(stats, allow_nan=False)
         report.update(frames=len(actions), replay=stats)
+        report["teaching_lane"] = lane_metrics(road, data)
+        report["active_lane"] = lane_metrics(road, played)
         hd.check_source(data)
         hd.verify_replay(played, corrected)
         gate(stats)
-        hd.require(check_path(road, data) >= FINISH, "Incomplete course")
-        hd.require(check_path(road, played) >= FINISH - 0.05, "Replay short of finish")
+        hd.require(
+            require_lane(road, report["teaching_lane"], "teaching") >= FINISH, "Incomplete course"
+        )
+        hd.require(
+            require_lane(road, report["active_lane"], "active replay") >= FINISH - 0.05,
+            "Replay short of finish",
+        )
         report["accepted"] = True
     except (ValueError, AssertionError, RuntimeError, KeyError, IndexError, OSError) as exc:
         report["reason"] = str(exc)[:220]
@@ -86,7 +131,7 @@ def register(groups, fingerprints, report, data):
     return group
 
 
-def export(folder, root):
+def export(folder, root, *, train_only=False):
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
     from lerobot.datasets.utils import write_info
 
@@ -96,8 +141,14 @@ def export(folder, root):
     for path in sorted(folder.glob("drive-*.npz")):
         if path.stem.endswith((".corrected", ".direct")):
             continue
+        with np.load(path, allow_pickle=False) as raw:
+            if str(raw.get("traffic", LEGACY)) != TRAFFIC:
+                rejected[path.name] = "Different traffic configuration"
+                continue
+            if train_only and str(raw["split"]) != "train":
+                continue
+        print("Checking", path.name, flush=True)
         report, actions = assess(path)
-        save_report(path, report)
         if not report["accepted"]:
             rejected[path.name] = report["reason"]
             continue
@@ -158,15 +209,32 @@ def export(folder, root):
                     hashlib.sha256(np.stack(targets).tobytes()).hexdigest() == entry["target_hash"],
                     "Replay labels changed",
                 )
-    result = dict(groups=groups, rejected=rejected, available=sorted(writers))
+    result = dict(groups=groups, rejected=rejected, available=sorted(writers), train_only=train_only)
     (root / "manifest.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print("Validated splits", sorted(writers), "layouts", len(groups), "rejected", rejected)
-    hd.require(set(writers) == set(SPLITS), "Need accepted train and eval courses")
+    if train_only:
+        hd.require(set(writers) == {"train"}, "Need accepted train courses")
+    else:
+        hd.require(set(writers) == set(SPLITS), "Need accepted train and eval courses")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--folder", type=Path, default=Path("outputs/courses"))
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--train-only", action="store_true", help="Export training drives only, leaving evaluation drives untouched")
+    parser.add_argument(
+        "--inspect", type=Path, nargs="+", help="Read-only replay and tire diagnostics"
+    )
     args = parser.parse_args()
-    export(args.folder, args.output)
+    if args.inspect:
+        reports = [
+            dict(file=path.name, **assess(path)[0])
+            for path in args.inspect
+            if not path.stem.endswith((".corrected", ".direct"))
+        ]
+        print(json.dumps(reports, indent=2, allow_nan=False))
+    elif args.output is not None:
+        export(args.folder, args.output, train_only=args.train_only)
+    else:
+        parser.error("Choose --inspect or --output")

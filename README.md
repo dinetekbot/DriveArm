@@ -1,5 +1,7 @@
 # DriveArm
 
+[Drive with one index finger — setup, controls and recording](FINGER.md)
+
 [Passive teaching and active reproduction — video, results and commands](TEACHING.md)
 
 ## Local SO-101 roadster (issue #9)

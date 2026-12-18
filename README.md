@@ -1,5 +1,7 @@
 # DriveArm
 
+[Passive teaching and active reproduction — video, results and commands](TEACHING.md)
+
 ## Local SO-101 roadster (issue #9)
 
 ![DriveArm during a left turn](docs/roadster/roadster.jpg)

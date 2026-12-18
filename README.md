@@ -1,5 +1,7 @@
 # DriveArm
 
+See the [isolated Cyberwave SDK experiment and test results](BRIDGE.md) for issue #11.
+
 ## Local SO-101 roadster (issue #9)
 
 ![DriveArm during a left turn](docs/roadster/roadster.jpg)

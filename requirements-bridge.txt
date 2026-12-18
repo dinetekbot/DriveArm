@@ -1,0 +1,2 @@
+-r requirements.txt
+cyberwave[camera]==0.7.6

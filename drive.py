@@ -92,7 +92,10 @@ def dashboard(road, frame, points, angle, control, d, status, record):
 
 
 class Episode:
-    def __init__(self, m, record):
+    def __init__(self, m, record, speed=0.45):
+        if not 0 < speed <= t.MAX_SPEED:
+            raise ValueError("Speed outside the supported range")
+        self.speed = speed
         self.m = m
         self.d = mj.MjData(m)
         m.opt.disableactuator = 1 << t.ARM
@@ -110,7 +113,7 @@ class Episode:
         if control.stopped:
             speed = np.zeros(t.HOLD)
         else:
-            speed = np.minimum(0.45, self.last_speed + np.arange(1, t.HOLD + 1) * t.DT * 0.9)
+            speed = np.minimum(self.speed, self.last_speed + np.arange(1, t.HOLD + 1) * t.DT * 0.9)
         self.last_speed = speed[-1]
         part = t.run(self.m, wheel=ref, speed=speed, data=self.d)
         if self.record:
@@ -196,7 +199,7 @@ def closed():
 def live(m, args, renderer):
     ctrl = finger.Steering(args.gain, math.radians(args.dead), args.smooth, args.timeout)
     cam = finger.Camera(args.camera)
-    episode = Episode(m, args.record)
+    episode = Episode(m, args.record, args.speed)
     running = False
     start = time.monotonic()
     last = start
@@ -234,7 +237,7 @@ def live(m, args, renderer):
                 break
             if key == ord("r"):
                 episode.save()
-                episode = Episode(m, args.record)
+                episode = Episode(m, args.record, args.speed)
                 running = False
                 ctrl.stopped = True
                 ctrl.target = 0
@@ -279,10 +282,13 @@ def main():
     p.add_argument("--dead", type=float, default=3)
     p.add_argument("--smooth", type=float, default=0.08)
     p.add_argument("--timeout", type=float, default=0.65)
+    p.add_argument("--speed", type=float, default=0.45, help="Cruise speed in m/s, up to 0.60")
     p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--record", action="store_true")
     p.add_argument("--replay", type=Path)
     args = p.parse_args()
+    if not 0 < args.speed <= t.MAX_SPEED:
+        p.error("Choose a positive speed up to 0.60 m/s")
     if not 0.1 <= args.seconds <= 180:
         p.error("Choose 0.1 to 180 simulated seconds")
     if not args.replay and not finger.MODEL.is_file():

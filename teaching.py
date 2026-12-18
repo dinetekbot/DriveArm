@@ -14,6 +14,7 @@ DT = 0.002
 HOLD = 50
 N = 6000
 TORQUE = 0.45
+MAX_SPEED = 0.60
 ARM, TEACHER = 1, 2
 PROFILES = ("sweep", "bends")
 
@@ -73,7 +74,7 @@ def run(m, *, wheel=None, arm=None, speed=None, data=None):
         raise ValueError("Expected complete control intervals")
     if speed is None:
         speed = 0.45 * np.clip(2 * (np.arange(n) * DT - 1.5), 0, 1)
-    if speed.shape != (n,) or not np.all((speed >= 0) & (speed <= 0.45)):
+    if speed.shape != (n,) or not np.all((speed >= 0) & (speed <= MAX_SPEED)):
         raise ValueError("Invalid propulsion schedule")
     if teach:
         if wheel.shape != (n,) or not np.isfinite(wheel).all() or np.max(abs(wheel)) > 0.32:

@@ -195,6 +195,11 @@ class Link:
         self.arm = peer.twin(twin_id=TWIN)
         require(tuple(self.arm.joints.list()) == NAMES, "Joint list changed")
         self.sub = self.arm.joints.on_update(self.state.append)
+        deadline = time.monotonic() + 15
+        while not all(m.connected and m.is_subscribed(topic) for m in (self.tx, self.rx)):
+            if time.monotonic() >= deadline or self.tx.disconnect_count or self.rx.disconnect_count:
+                self.ready()
+            time.sleep(.1)
         time.sleep(2)
         self.ready()
         require(self.inbox.empty() and not self.state, "Competing joint traffic")
@@ -203,7 +208,8 @@ class Link:
         for mqtt in (self.tx, self.rx):
             require(
                 mqtt.connected and not mqtt.disconnect_count and mqtt.is_subscribed(self.topic),
-                "MQTT subscription or connection lost",
+                f"MQTT connected={mqtt.connected} disconnects={mqtt.disconnect_count} "
+                f"subscribed={mqtt.is_subscribed(self.topic)}",
             )
 
     def observe(self, p):

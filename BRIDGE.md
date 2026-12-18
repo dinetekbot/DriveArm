@@ -149,3 +149,81 @@ samples and fail-safe behavior on longer tests before enabling remote supervisio
 For version-specific behavior inspect the installed cyberwave package under
 manifest/driver_config.py, sensor/camera_sim.py, sensor/base_video.py,
 sensor/manager.py, consumers/video.py and managers/recordings.py.
+
+## Studio visibility follow-up
+
+The original short probes worked independently for the operator, who saw
+neither motion nor a video tile in Studio. To repeat a more visible test,
+use the installation above and run the following from the repository root.
+
+```bash
+python studio_probe.py
+MUJOCO_GL=egl python -u studio_probe.py --publish
+```
+
+The first command only checks local motion. Before the second, open DriveArm
+in the [environment editor](https://docs.cyberwave.com/feature-reference/environment-editor).
+Select **Simulate → Monitor**, expand **Scene tree**, select **SO-101** and keep
+the 3D viewport and right **Inspector** visible. On a narrow window use
+**Panels**. Look in the right sidebar for a **color_camera** tile. Leave Start,
+Playground physics, Control and recording off. Dismiss setup if prompted.
+This is a diagnostic location. Studio does not document an attach button
+for this external process. A missing tile is a meaningful result.
+
+Wait for WATCH NOW after authentication and subscription checks. Watch four
+14-second sweeps with two seconds of neutral at each end. The preview has a
+LOCAL clock and measured degrees. A generic Playground preview cannot establish
+receipt. Report motion, tile presence, changing label and Simulate status dot
+separately. No green dot is expected without a platform simulation.
+
+The probe checks all 30,000 local steps for contacts and checks joint bounds
+every 50 ms before connecting. Only _1 receives nonzero local targets. No targets
+are sent over MQTT. Preview frames are ephemeral. The probe turns off the SDK
+recording offer via the pinned version's _should_record field because the
+SimCameraStreamer constructor omits the base record option. No start-video
+commands are subscribed. The original video mode retains its recording behavior.
+
+### Observed transport and remaining uncertainty
+
+The first attempt stopped at MQTT readiness before publication. The retry
+waited up to 15 s for both broker acknowledgements before the 2 s quiet check.
+The 06:45:38–06:46:38 UTC run lasted 60.0001 s. The independent SDK peer matched
+1,200/1,200 measured _1 values by timestamp at 20 Hz with 1,200 twin callbacks,
+zero disconnects, ±44.86° travel and −0.115° final angle. REST still returned
+zero stored joints. Median/p95 delivery was 905/5,774 ms. Delivery was complete
+but sometimes very late. The 4 Hz source submitted 240 unique images. The
+instance-aware viewer decoded 165 distinct markers with 1,286 ms median
+capture-to-poll latency including transport. It starts negotiation after 7 s.
+
+A concurrent IncomingVideoStream request with the same twin, color_camera
+and simulation source but no stream_instance_id returned
+NoOngoingVideoStreamAvailable while the explicitly scoped viewer was receiving.
+This isolates a routing difference for this producer. It does not reveal
+which requests Studio made.
+
+Evidence from the [official SDK](https://github.com/cyberwave-os/cyberwave-python)
+installed at 0.7.6 and [simulation guide](https://docs.cyberwave.com/overview/features/simulation):
+
+- twin/base.py list_camera_sensor_ids reads the schema used by the editor.
+  This arm returned no cameras and no declared sensors. Adding a local MJCF
+  camera creates no Studio sensor. A missing tile is plausible. Registration
+  alone has not been shown sufficient.
+- twin/sensors/camera.py selects the active simulation ID in the standard
+  simulation consumer. The external process used its own UUID. No platform
+  simulation was listed. The SDK viewer with an explicit route can bypass
+  discovery. Neither browser Playground nor a hosted run was started.
+- mqtt/__init__.py update_joints_state describes stream_instance_id as optional
+  producer discrimination. The probe preserved measured sim positions,
+  velocities and session_id without a joint stream_instance_id. The SDK
+  observer receives these. No public Studio subscription rule was established
+  for externally generated sim measurements. Do not infer that an empty
+  REST snapshot means the broker dropped data.
+- Live is the paired hardware path. No edge pairing was required for these
+  SDK exchanges. Publishing as edge, sending target commands or saving Edit
+  poses would change the experiment. None was attempted.
+
+Before provisioning anything, ask Cyberwave whether Monitor supports attaching
+an external simulation UUID and how a camera must be declared for that route.
+A subsequent controlled test could compare the optional joint stream_instance_id
+with the existing session-only payload. Six offline tests passed with
+`MUJOCO_GL=egl python -m unittest test_studio_probe test_bridge test_vehicle`.

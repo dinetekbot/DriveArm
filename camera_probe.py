@@ -22,7 +22,9 @@ def decode(frame):
 
 
 class Camera:
-    def __init__(self, m, link, twin, name):
+    def __init__(self, m, link, twin, name, *, preview=False):
+        self.preview = preview
+        self.count = 0
         m.vis.quality.offsamples = 0
         self.renderer = mj.Renderer(m, height=240, width=320)
         self.name = name
@@ -36,6 +38,11 @@ class Camera:
             camera_name="color_camera",
             enable_health_check=False,
         )
+        if preview:
+            # SDK 0.7.6 SimCameraStreamer omits the BaseVideoStreamer record argument.
+            if not hasattr(self.stream, "_should_record"):
+                raise RuntimeError("Check the SDK recording flag before preview")
+            self.stream._should_record = False
         self.stream.stream_source = "simulation"
         self.stream.stream_instance_id = link.session
         self.reader = IncomingVideoStream(
@@ -76,8 +83,15 @@ class Camera:
         start = time.monotonic()
         self.renderer.update_scene(d, camera=self.name)
         rgb = self.renderer.render()
-        self.frames.append(rgb)
-        n = len(self.frames)
+        self.count += 1
+        n = self.count
+        if self.preview:
+            import cv2
+
+            label = f"LOCAL {d.time:04.1f}s   {np.degrees(d.qpos[0]):+.1f} deg"
+            cv2.putText(rgb, label, (6, 226), cv2.FONT_HERSHEY_SIMPLEX, .55, (255, 190, 0), 2)
+        else:
+            self.frames.append(rgb)
         if self.buffer.add_frame(mark(rgb, n)):
             self.times[n] = start
         self.states.add(getattr(getattr(self.stream, "pc", None), "connectionState", "absent"))
@@ -89,7 +103,7 @@ class Camera:
         self.renderer.close()
         print(
             "T04 rendered, buffered, received, WebRTC states",
-            len(self.frames),
+            self.count,
             len(self.times),
             len(self.delays),
             self.states,

@@ -1,4 +1,4 @@
-"""Offline CPU timing of fresh predictions on DriveArm human observations. No commands."""
+"""Offline CPU or CUDA timing of fresh predictions on DriveArm human observations. No commands."""
 
 import argparse
 import gc
@@ -11,7 +11,7 @@ from time import perf_counter
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
-os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
 
 import numpy as np
 import torch
@@ -44,28 +44,48 @@ def policy():
     return net.float().eval()
 
 
-def benchmark(root, threads, count):
+def benchmark(root, threads, count, device="cpu", samples=None):
+    cuda = device == "cuda"
+    if cuda:
+        require(torch.cuda.is_available(), "CUDA unavailable. Stop here, no fallback.")
+        torch.cuda.reset_peak_memory_stats()
     torch.set_num_threads(threads)
     torch.set_num_interop_threads(1)
     torch.manual_seed(17)
-    dataset = read(root)
-    frames = np.linspace(0, len(dataset) - 1, count, dtype=int)
-    # Only the permitted policy observations enter the timed path.
-    observations = [
-        {k: row[k] for k in (STATE, IMAGE, "task")} for row in (dataset[int(i)] for i in frames)
-    ]
-
-    def stats(k):
-        return [
-            torch.as_tensor(dataset.meta.stats[k][key], dtype=torch.float32)
-            for key in ("mean", "std")
+    if samples:
+        with np.load(samples, allow_pickle=False) as data:
+            frames = data["frames"]
+            observations = [
+                {
+                    IMAGE: torch.from_numpy(rgb),
+                    STATE: torch.from_numpy(state),
+                    "task": str(data["task"]),
+                }
+                for rgb, state in zip(data["rgb"], data["state"], strict=True)
+            ]
+            center, scale, bias, spread = torch.from_numpy(data["stats"])
+            require(len(frames) == len(observations) == count, "Check sample count")
+    else:
+        dataset = read(root)
+        frames = np.linspace(0, len(dataset) - 1, count, dtype=int)
+        # Only the permitted policy observations enter the timed path.
+        observations = [
+            {k: row[k] for k in (STATE, IMAGE, "task")} for row in (dataset[int(i)] for i in frames)
         ]
 
-    center, scale = stats(STATE)
-    bias, spread = stats(ACTION)
+        def stats(k):
+            return [
+                torch.as_tensor(dataset.meta.stats[k][key], dtype=torch.float32)
+                for key in ("mean", "std")
+            ]
+
+        center, scale = stats(STATE)
+        bias, spread = stats(ACTION)
     before = rss()
     start = perf_counter()
-    net = policy()
+    net = policy().to(device)
+    if cuda:
+        torch.cuda.synchronize()
     load_s = perf_counter() - start
     gc.collect()
     loaded = rss()
@@ -90,7 +110,7 @@ def benchmark(root, threads, count):
             "observation.language.tokens": tokens.input_ids,
             "observation.language.attention_mask": tokens.attention_mask.bool(),
         }
-        out = net.predict_action_chunk(batch)
+        out = net.predict_action_chunk({k: v.to(device) for k, v in batch.items()}).cpu()
         return out * (spread + 1e-8) + bias
 
     times = []
@@ -98,6 +118,8 @@ def benchmark(root, threads, count):
         net.reset()
         start = perf_counter()
         result = predict(row)
+        if cuda:
+            torch.cuda.synchronize()
         ms = 1000 * (perf_counter() - start)
         require(
             tuple(result.shape) == (1, 50, 6) and torch.isfinite(result).all().item(), "Prediction"
@@ -109,7 +131,11 @@ def benchmark(root, threads, count):
         print("Fresh chunk", i, round(ms, 1), "ms", flush=True)
     report = dict(
         torch=torch.__version__,
-        device="cpu",
+        device=device,
+        gpu=torch.cuda.get_device_name() if cuda else None,
+        cuda_version=torch.version.cuda if cuda else None,
+        gpu_peak_allocated_MiB=torch.cuda.max_memory_allocated() / 2**20 if cuda else None,
+        gpu_peak_reserved_MiB=torch.cuda.max_memory_reserved() / 2**20 if cuda else None,
         dtype="fp32",
         threads=threads,
         load_including_checksum_s=load_s,
@@ -135,7 +161,11 @@ if __name__ == "__main__":
     parser.add_argument("--dataset", type=Path, default=ROOT)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--count", type=int, default=10)
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--samples", type=Path)
     args = parser.parse_args()
     require(1 <= args.threads <= 12 and 2 <= args.count <= 150, "Invalid sample or thread count")
-    result = benchmark(args.dataset, args.threads, args.count)
-    Path(f"outputs/smolvla-{args.threads}cpu.json").write_text(json.dumps(result, indent=2) + "\n")
+    result = benchmark(args.dataset, args.threads, args.count, args.device, args.samples)
+    Path(f"outputs/smolvla-{args.threads}{args.device}.json").write_text(
+        json.dumps(result, indent=2) + "\n"
+    )

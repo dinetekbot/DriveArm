@@ -77,9 +77,7 @@ def labels(base, active, mode, m):
     first = 0 if mode == "direct" else 1
     np.testing.assert_array_equal(targets[:, first:], future[:, first:])
     require(
-        np.all(
-            (targets >= m.actuator_ctrlrange[:6, 0]) & (targets <= m.actuator_ctrlrange[:6, 1])
-        ),
+        np.all((targets >= m.actuator_ctrlrange[:6, 0]) & (targets <= m.actuator_ctrlrange[:6, 1])),
         "Targets outside motor bounds",
     )
     return targets.astype(np.float32)
@@ -96,6 +94,11 @@ def write(root, base, actions):
         features=FEATURES,
         use_videos=False,
     )
+    add_episode(ds, base, actions)
+    ds.finalize()
+
+
+def add_episode(ds, base, actions):
     for i, j in enumerate(base["obs_index"]):
         ds.add_frame(
             {
@@ -106,7 +109,6 @@ def write(root, base, actions):
             }
         )
     ds.save_episode()
-    ds.finalize()
 
 
 def read(root):
@@ -175,6 +177,10 @@ def validate(root, base, actions):
 def export(source, root, mode):
     require(not root.exists(), f"Choose a new output directory. Already exists: {root}")
     base = load(source)
+    require(
+        "layout" not in base,
+        "Use collect.py for course recordings to preserve split and replay checks",
+    )
     check_source(base)
     m = t.build()
     report = {"source_sha256": digest(source), "label": mode, "frames": len(base["rgb"])}
@@ -202,9 +208,7 @@ def export(source, root, mode):
 
 
 def verify_replay(played, reference):
-    require(
-        not played["force"][:, -1].any() and played["gap"].max() < 0.001, "Playback assistance"
-    )
+    require(not played["force"][:, -1].any() and played["gap"].max() < 0.001, "Playback assistance")
     np.testing.assert_allclose(played["angle"], reference["angle"], rtol=0, atol=0.001)
     np.testing.assert_allclose(played["qpos"][:, :2], reference["qpos"][:, :2], rtol=0, atol=0.002)
 

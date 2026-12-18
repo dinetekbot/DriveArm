@@ -19,10 +19,15 @@ ARM, TEACHER = 1, 2
 PROFILES = ("sweep", "bends")
 
 
-def build():
+def build(road=None):
     """Compile an experimental variant in memory, leaving the roadster XML unchanged."""
     path = vehicle.build()
     root = ET.parse(path).getroot()
+    if road is not None:
+        world = root.find("worldbody")
+        for geom in world.findall("geom[@group='2']"):
+            world.remove(geom)
+        road.draw(world)
     root.find("compiler").set("assetdir", str(path.parent.resolve() / "assets"))
     actuators = root.find("actuator")
     for motor in list(actuators)[:6]:

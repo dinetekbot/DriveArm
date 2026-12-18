@@ -63,53 +63,65 @@ def reference(profile):
     raise ValueError(profile)
 
 
-def run(m, *, wheel=None, arm=None):
+def run(m, *, wheel=None, arm=None, speed=None, data=None):
     """Exactly one input. Capture state at t and force over [t,t+DT)."""
     if (wheel is None) == (arm is None):
         raise ValueError("Select exactly one driver")
     teach = wheel is not None
+    n = len(wheel) if teach else len(arm) * HOLD
+    if n < HOLD or n % HOLD:
+        raise ValueError("Expected complete control intervals")
+    if speed is None:
+        speed = 0.45 * np.clip(2 * (np.arange(n) * DT - 1.5), 0, 1)
+    if speed.shape != (n,) or not np.all((speed >= 0) & (speed <= 0.45)):
+        raise ValueError("Invalid propulsion schedule")
     if teach:
-        if wheel.shape != (N,) or not np.isfinite(wheel).all() or np.max(abs(wheel)) > 0.32:
+        if wheel.shape != (n,) or not np.isfinite(wheel).all() or np.max(abs(wheel)) > 0.32:
             raise ValueError("Invalid teaching reference")
     elif (
-        arm.shape != (N // HOLD, 6)
+        arm.shape != (n // HOLD, 6)
         or not np.isfinite(arm).all()
         or np.any(arm < m.actuator_ctrlrange[:6, 0])
         or np.any(arm > m.actuator_ctrlrange[:6, 1])
     ):
         raise ValueError("Invalid reproduction targets")
     m.opt.disableactuator = 1 << (ARM if teach else TEACHER)
-    d = mj.MjData(m)
-    q = np.empty((N + 1, m.nq))
-    v = np.empty((N + 1, m.nv))
-    ctrl = np.empty((N, m.nu))
+    d = mj.MjData(m) if data is None else data
+    start = d.time
+    q = np.empty((n + 1, m.nq))
+    v = np.empty((n + 1, m.nv))
+    ctrl = np.empty((n, m.nu))
     force = np.empty_like(ctrl)
-    gap = np.empty(N + 1)
-    angle = np.empty(N + 1)
+    gap = np.empty(n + 1)
+    angle = np.empty(n + 1)
     hinge = d.joint("steering")
-    for i in range(N + 1):
+    for i in range(n + 1):
         mj.mj_forward(m, d)
         q[i], v[i] = d.qpos, d.qvel
         gap[i] = np.linalg.norm(d.site("hand_site").xpos - d.site("peg_site").xpos)
         angle[i] = d.sensor("angle").data[0]
-        if i == N:
+        if i == n:
             break
         if teach:
             torque = 4 * (wheel[i] - angle[i]) - 0.32 * hinge.qvel[0]
             d.ctrl[-1] = np.clip(torque, -TORQUE, TORQUE)
         else:
             d.ctrl[:6] = arm[i // HOLD]
-        vehicle.drive(d, d.ctrl[0], 0.45 * np.clip(2 * (i * DT - 1.5), 0, 1))
+        vehicle.drive(d, d.ctrl[0], speed[i])
         ctrl[i] = d.ctrl
         mj.mj_step(m, d)
         force[i] = d.actuator_force
     inactive = force[:, :6] if teach else force[:, -1]
     if np.any(inactive) or np.max(abs(force[:, -1])) > TORQUE:
         raise RuntimeError("Actuator isolation failure")
-    if not all(np.isfinite(a).all() for a in (q, v, force, gap)) or abs(d.time - N * DT) > 1e-8:
+    if (
+        not all(np.isfinite(a).all() for a in (q, v, force, gap))
+        or abs(d.time - start - n * DT) > 1e-8
+    ):
         raise RuntimeError("Invalid simulation")
     return dict(
-        time=np.arange(N + 1) * DT,
+        time=start + np.arange(n + 1) * DT,
+        propulsion=speed,
         qpos=q,
         qvel=v,
         arm_q=q[:, 7:13],
@@ -123,7 +135,7 @@ def run(m, *, wheel=None, arm=None):
 
 def delay_ms(a, b):
     """Signed minimum-RMS lag on a common interior window. Positive means b lags."""
-    half = 125
+    half = min(125, len(a) // 4)
     ref = a[half:-half]
     errors = [np.mean((ref - b[i : i + len(ref)]) ** 2) for i in range(2 * half + 1)]
     return float((np.argmin(errors) - half) * DT * 1000)
@@ -161,26 +173,34 @@ def experiment(m, profile):
     ref = reference(profile)
     base = run(m, wheel=ref)
     base["reference"] = ref
+    results, stats = reproduce(m, base)
+    stats["teach"].update(
+        reference_mae_rad=abs(base["angle"][:-1] - ref).mean(),
+        reference_lag_ms=delay_ms(ref, base["angle"][:-1]),
+    )
+    return results, stats
+
+
+def reproduce(m, base):
+    """Reconstruct active controls from measured future poses, including human drives."""
     results = {"teach": base}
     # Measured state at the right endpoint of each 100 ms interval.
     targets = base["arm_q"][HOLD::HOLD].copy()
-    results["direct"] = run(m, arm=targets)
+    results["direct"] = run(m, arm=targets, speed=base["propulsion"])
     # Offline iterative learning control. Fit the signed shoulder / wheel ratio
     # from this teaching run, then compensate the preceding replay's mean error.
     angle = base["angle"]
-    gain = float(angle @ base["arm_q"][:, 0] / (angle @ angle))
+    gain = (
+        float(angle @ base["arm_q"][:, 0] / (angle @ angle)) if np.max(abs(angle)) > 0.01 else 0.0
+    )
     previous = results["direct"]
     for _ in range(2):
         error = (angle - previous["angle"])[:-1].reshape(-1, HOLD).mean(axis=1)
         targets[:, 0] = np.clip(targets[:, 0] + 0.85 * gain * error, -0.11, 0.11)
-        previous = run(m, arm=targets)
+        previous = run(m, arm=targets, speed=base["propulsion"])
     results["corrected"] = previous
     stats = {key: metrics(m, base, r) for key, r in results.items()}
-    stats["teach"].update(
-        shoulder_ratio=gain,
-        reference_mae_rad=abs(angle[:-1] - ref).mean(),
-        reference_lag_ms=delay_ms(ref, angle[:-1]),
-    )
+    stats["teach"]["shoulder_ratio"] = gain
     return results, stats
 
 

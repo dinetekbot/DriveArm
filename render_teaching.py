@@ -23,8 +23,10 @@ def label(img, x, y, text, color=WHITE, size=0.53):
 
 
 def draw(img, runs, i):
+    n = len(runs["teach"]["force"])
+    duration = n * teaching.DT
     label(img, 24, 34, "DRIVEARM    /    SO-101   +   PASSIVE STEERING", WHITE, 0.64)
-    label(img, 726, 34, f"{i*teaching.DT:05.2f} s    /    12 s", MUTED)
+    label(img, 700, 34, f"{i*teaching.DT:05.2f} s   /   {duration:g} s", MUTED)
     for x, mode, title, color in [
         (24, "teach", "01   WHEEL DRIVES ARM", GOLD),
         (490, "corrected", "02   ARM DRIVES WHEEL", CYAN),
@@ -50,23 +52,26 @@ def draw(img, runs, i):
         cv2.line(img, (70, y), (932, y), (46, 63, 82))
     for mode, color, width in [("teach", GOLD, 5), ("direct", PINK, 2), ("corrected", CYAN, 1)]:
         pts = np.column_stack(
-            [np.linspace(70, 932, teaching.N + 1), 539 - np.degrees(runs[mode]["angle"]) * 70 / 18]
+            [np.linspace(70, 932, n + 1), 539 - np.degrees(runs[mode]["angle"]) * 70 / 18]
         ).astype("int32")
         cv2.polylines(img, [pts[::5].copy()], False, color, width, cv2.LINE_AA)
         cv2.circle(img, tuple(pts[i]), 5, color, -1, cv2.LINE_AA)
     cv2.line(img, (pts[i, 0], 455), (pts[i, 0], 615), WHITE, 1)
-    for t in range(0, 13, 2):
-        label(img, 64 + round(862 * t / 12), 636, f"{t}s", MUTED, 0.43)
+    for tick in range(7):
+        label(img, 54 + round(862 * tick / 6), 636, f"{duration * tick / 6:.1f}s", MUTED, 0.43)
     label(img, 24, 677, "PATH OFFSET   /   mm", WHITE, 0.52)
     for x, mode, color in [(300, "direct", PINK), (598, "corrected", CYAN)]:
         error = np.linalg.norm(runs[mode]["qpos"][i, :2] - runs["teach"]["qpos"][i, :2])
         label(img, x, 677, f"{mode.upper()}    {error*1000:5.1f}", color, 0.57)
 
 
-def render(folder, profile, output):
+def render(folder, profile, output, episode=None):
     runs = {}
     for mode in ("teach", "direct", "corrected"):
-        with np.load(folder / f"{profile}-{mode}.npz") as src:
+        path = folder / f"{profile}-{mode}.npz"
+        if episode:
+            path = episode if mode == "teach" else episode.with_suffix(f".{mode}.npz")
+        with np.load(path, allow_pickle=False) as src:
             runs[mode] = {k: src[k] for k in ("qpos", "angle", "force")}
     m = teaching.build()
     m.vis.quality.offsamples = 0
@@ -102,7 +107,7 @@ def render(folder, profile, output):
     with mj.Renderer(m, height=294, width=446) as renderer, subprocess.Popen(
         args, stdin=subprocess.PIPE
     ) as proc:
-        for i in range(0, teaching.N, 50):
+        for i in range(0, len(runs["teach"]["force"]), teaching.HOLD):
             img = np.full((700, 960, 3), INK, dtype=np.uint8)
             for x, mode in [(24, "teach"), (490, "corrected")]:
                 d.qpos[:] = runs[mode]["qpos"][i]
@@ -124,5 +129,6 @@ if __name__ == "__main__":
     parser.add_argument("--folder", type=Path, default=Path("outputs/teaching"))
     parser.add_argument("--profile", choices=teaching.PROFILES, default="sweep")
     parser.add_argument("--output", type=Path, default=Path("outputs/teaching/replay.mp4"))
+    parser.add_argument("--episode", type=Path, help="Original drive NPZ after --replay")
     args = parser.parse_args()
-    render(args.folder, args.profile, args.output)
+    render(args.folder, args.profile, args.output, args.episode)

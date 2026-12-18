@@ -11,6 +11,8 @@ import mujoco as mj
 import numpy as np
 
 import finger
+import roads
+import collect
 import teaching as t
 
 TITLE = "DriveArm | Finger drive"
@@ -34,7 +36,7 @@ def observation(renderer, d):
     return renderer.render()
 
 
-def dashboard(road, frame, points, angle, control, d, status, record):
+def dashboard(road, frame, points, angle, control, d, status, record, course=None):
     img = np.full((576, 1120, 3), (37, 26, 18), np.uint8)
 
     def text(x, y, msg, color=(245, 241, 228), size=0.6):
@@ -58,7 +60,7 @@ def dashboard(road, frame, points, angle, control, d, status, record):
         text(88, 449, "Point your index finger up. Press C to center.", green)
         hint = "Press SPACE to drive" if angle is not None else "Show your whole hand to the webcam"
         text(88, 480, hint, warn)
-    text(16, 32, "DRIVEARM   /   ROAD", green)
+    text(16, 32, course or "DRIVEARM   /   ROAD", green)
     text(310, 32, status, green if status == "DRIVING" else warn)
     text(607, 32, f"{d.time:6.1f} s")
     text(790, 32, "INDEX   /   MIRRORED")
@@ -85,14 +87,19 @@ def dashboard(road, frame, points, angle, control, d, status, record):
     text(
         16,
         561,
-        "C   Center finger       SPACE   Start / pause       R   Reset       Q   Save & exit       + Left    - Right",
+        (
+            "C Center   SPACE Pause/drive   R Retry   N Next seed   1-4 Road   Q Save/exit   Auto-save at finish"
+            if course
+            else "C   Center finger       SPACE   Start / pause       R   Reset       Q   Save & exit       + Left    - Right"
+        ),
         size=0.56,
     )
     return img
 
 
 class Episode:
-    def __init__(self, m, record, speed=0.45):
+    def __init__(self, m, record, speed=0.45, road=None):
+        self.road = road
         if not 0 < speed <= t.MAX_SPEED:
             raise ValueError("Speed outside the supported range")
         self.speed = speed
@@ -148,6 +155,10 @@ class Episode:
         data["wall"] -= data["wall"][0]
         data["obs_index"] = np.arange(len(self.rows)) * t.HOLD
         data["speed"] = np.linalg.norm(data["qvel"][:, :2], axis=1)
+        if self.road:
+            data.update(self.road.metadata())
+            if folder == OUT:
+                folder = Path("outputs/courses")
         folder.mkdir(parents=True, exist_ok=True)
         if len(self.rows) > 1:
             intervals = np.diff(data["wall"])
@@ -172,6 +183,12 @@ class Episode:
             abs(data["force"][:, :6]).max(),
             flush=True,
         )
+        if self.road:
+            report, _ = collect.assess(path, self.m)
+            collect.save_report(path, report)
+            print("Accepted" if report["accepted"] else "Rejected", report, flush=True)
+        self.parts.clear()
+        self.rows.clear()
         return path
 
 
@@ -196,16 +213,18 @@ def closed():
         raise
 
 
-def live(m, args, renderer):
+def live(m, args, renderer, course):
+    label = f"{course.split} / {course.kind} / {course.seed}" if course else None
     ctrl = finger.Steering(args.gain, math.radians(args.dead), args.smooth, args.timeout)
     cam = finger.Camera(args.camera)
-    episode = Episode(m, args.record, args.speed)
+    episode = Episode(m, args.record, args.speed, course)
     running = False
     start = time.monotonic()
     last = start
     ticks = 0
     tracked = 0
     polls = 0
+    result = ""
     try:
         cv2.namedWindow(TITLE, cv2.WINDOW_NORMAL)
         cv2.resizeWindow(TITLE, 1120, 576)
@@ -227,17 +246,46 @@ def live(m, args, renderer):
                 status = "LOST   /   SPACE TO RESUME"
             else:
                 status = "DRIVING" if running else "PAUSED"
-            cv2.imshow(
-                TITLE, dashboard(road, frame, points, angle, ctrl, episode.d, status, args.record)
+            preview = dashboard(
+                road, frame, points, angle, ctrl, episode.d, status, args.record, label
             )
+            if result and not running:
+                cv2.putText(
+                    preview,
+                    result,
+                    (24, 87),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.75,
+                    (20, 20, 20),
+                    4,
+                    cv2.LINE_AA,
+                )
+                cv2.putText(
+                    preview,
+                    result,
+                    (24, 87),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.75,
+                    (255, 255, 255),
+                    1,
+                    cv2.LINE_AA,
+                )
+            cv2.imshow(TITLE, preview)
             key = cv2.waitKey(1) & 255
             if 65 <= key <= 90:
                 key += 32
             if key in (27, ord("q")) or closed():
                 break
+            if course and key in map(ord, "1234n"):
+                if key == ord("n"):
+                    args.seed = (args.seed + 1) % 100
+                else:
+                    args.road = roads.KINDS[key - ord("1")]
+                return True
             if key == ord("r"):
+                result = ""
                 episode.save()
-                episode = Episode(m, args.record, args.speed)
+                episode = Episode(m, args.record, args.speed, course)
                 running = False
                 ctrl.stopped = True
                 ctrl.target = 0
@@ -251,6 +299,7 @@ def live(m, args, renderer):
                 if running and not ctrl.stopped:
                     running = False
                 elif angle is not None:
+                    result = ""
                     running = True
                     ctrl.stopped = False
             if running:
@@ -258,6 +307,34 @@ def live(m, args, renderer):
                 ticks += 1
                 if ctrl.stopped and np.linalg.norm(episode.d.qvel[:2]) < 0.015:
                     running = False
+                if course and course.locate(episode.d.qpos[:2])[0] >= roads.FINISH:
+                    result = "Finished practice"
+                    if args.record:
+                        cv2.putText(
+                            preview,
+                            "Checking active replay...",
+                            (24, 125),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.8,
+                            (20, 20, 20),
+                            2,
+                            cv2.LINE_AA,
+                        )
+                        cv2.imshow(TITLE, preview)
+                        cv2.waitKey(10)
+                        path = episode.save()
+                        quality = json.loads(path.with_suffix(".quality.json").read_text())
+                        result = (
+                            "Accepted and saved"
+                            if quality["accepted"]
+                            else "Rejected - see terminal"
+                        )
+                    episode = Episode(m, args.record, args.speed, course)
+                    running = False
+                    ctrl.stopped = True
+                    ctrl.target = 0
+                    print("Finished. Space to repeat, N for next seed, 1-4 to change road.")
+                    continue
                 if episode.d.time >= args.seconds - 1e-6:
                     break
             deadline = max(deadline + PERIOD, time.monotonic() - 0.05)
@@ -277,6 +354,9 @@ def live(m, args, renderer):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--road", choices=roads.KINDS)
+    p.add_argument("--split", choices=roads.SPLITS, default="train")
+    p.add_argument("--seed", type=int, default=0)
     p.add_argument("--camera", type=int, default=0)
     p.add_argument("--gain", type=float, default=0.55)
     p.add_argument("--dead", type=float, default=3)
@@ -294,13 +374,20 @@ def main():
     if not args.replay and not finger.MODEL.is_file():
         p.error(f"Missing {finger.MODEL}. Follow FINGER.md to download the hand model.")
     cv2.setNumThreads(1)
-    m = t.build()
+    if not 0 <= args.seed < 100:
+        p.error("Seed must be in 0..99")
     if args.replay:
-        replay(m, args.replay)
+        with np.load(args.replay) as data:
+            course = roads.Road.restore(data) if "layout" in data else None
+        replay(t.build(course), args.replay)
         return
-    m.vis.quality.offsamples = 0
-    with mj.Renderer(m, height=200, width=320) as renderer:
-        live(m, args, renderer)
+    while True:
+        course = roads.Road(args.road, args.split, args.seed) if args.road else None
+        m = t.build(course)
+        m.vis.quality.offsamples = 0
+        with mj.Renderer(m, height=200, width=320, max_geom=max(10000, m.ngeom)) as renderer:
+            if not live(m, args, renderer, course):
+                break
 
 
 if __name__ == "__main__":

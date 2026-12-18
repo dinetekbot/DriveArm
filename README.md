@@ -1,5 +1,7 @@
 # DriveArm
 
+[Seeded human driving courses, replay checks and GPU notebook](COURSES.md)
+
 [Human LeRobot v3 dataset and SmolVLA CPU benchmark](LEARNING.md)
 
 [Drive with one index finger — setup, controls and recording](FINGER.md)

@@ -34,6 +34,7 @@ index finger extended upward. The preview acts like a mirror.
 | Option | Default | Effect |
 |---|---:|---|
 | --camera | 0 | Fedora V4L2 index, e.g. 0 for /dev/video0 |
+| --speed | 0.45 | Future driving speed in m/s, positive through 0.60. Try `--speed 0.55`. Replay preserves the original schedule. |
 | --gain | 0.55 | Requested wheel radians per finger radian outside the dead zone |
 | --dead | 3 | Neutral dead zone in degrees |
 | --smooth | 0.08 | Exponential filter time constant in seconds, 0 disables smoothing |

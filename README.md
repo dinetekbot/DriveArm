@@ -1,5 +1,7 @@
 # DriveArm
 
+[Human LeRobot v3 dataset and SmolVLA CPU benchmark](LEARNING.md)
+
 [Drive with one index finger — setup, controls and recording](FINGER.md)
 
 [Passive teaching and active reproduction — video, results and commands](TEACHING.md)

@@ -52,6 +52,21 @@ class FingerTests(unittest.TestCase):
         s.update(0.4, 0.8, 0.1)
         self.assertTrue(s.stopped)
 
+    def test_configurable_speed(self):
+        m = t.build()
+        with self.assertRaises(ValueError):
+            drive.Episode(m, False, speed=0.61)
+        e = drive.Episode(m, True, speed=0.55)
+        s = finger.Steering(stopped=False)
+        with tempfile.TemporaryDirectory() as folder:
+            for i in range(15):
+                e.tick(np.zeros((12, 16, 3), np.uint8), 0, s, i / 10, 0)
+            with np.load(e.save(Path(folder))) as f:
+                self.assertAlmostEqual(f["speed"][-1], 0.55, delta=0.01)
+                self.assertEqual(f["propulsion"].max(), 0.55)
+                replay = t.run(m, arm=f["arm_q"][t.HOLD::t.HOLD], speed=f["propulsion"])
+                np.testing.assert_array_equal(replay["propulsion"], f["propulsion"])
+
     def test_capture_and_reproduction(self):
         m = t.build()
         e = drive.Episode(m, True)

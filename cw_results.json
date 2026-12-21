@@ -1,0 +1,153 @@
+{
+  "replay": {
+    "stats": {
+      "sent": 145,
+      "matched": 145,
+      "decoded": 141,
+      "paired": 141,
+      "rgb_mae": 1.755311428782506,
+      "latency_ms": [
+        182.76238441467285,
+        288.786506652832
+      ],
+      "conflict": false,
+      "disconnects": 0
+    },
+    "source": {
+      "done": true,
+      "mode": "V2-7500",
+      "sha": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+      "case": "control",
+      "frames": 145,
+      "max_error": 0.0,
+      "outcome": "completed",
+      "gap_mm": 0.011032821069261995,
+      "teacher_Nm": 0.0,
+      "mae_m": 0.17445728008698375,
+      "sim_s": 14.5,
+      "footprint": {
+        "clearance_m": 0.2145124499638158,
+        "compliance": 1.0,
+        "exit_s": null,
+        "tire": null,
+        "clean_m": 7.789848789773894
+      }
+    },
+    "replay": true,
+    "scoped": false
+  },
+  "gui": {
+    "stats": {
+      "view_frames": 140,
+      "sent": 145,
+      "matched": 145,
+      "decoded": 140,
+      "paired": 140,
+      "rgb_mae": 1.7553292782738095,
+      "latency_ms": [
+        173.5551357269287,
+        254.83732223510737
+      ],
+      "conflict": false,
+      "disconnects": 0
+    },
+    "source": {
+      "done": true,
+      "mode": "V2-7500",
+      "sha": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+      "case": "control",
+      "frames": 145,
+      "max_error": 0.0,
+      "outcome": "completed",
+      "gap_mm": 0.011032821069261995,
+      "teacher_Nm": 0.0,
+      "mae_m": 0.17445728008698375,
+      "sim_s": 14.5,
+      "footprint": {
+        "clearance_m": 0.2145124499638158,
+        "compliance": 1.0,
+        "exit_s": null,
+        "tire": null,
+        "clean_m": 7.789848789773894
+      }
+    },
+    "replay": false,
+    "scoped": false
+  },
+  "video": {
+    "stats": {
+      "view_frames": 109,
+      "sent": 145,
+      "matched": 145,
+      "decoded": 136,
+      "paired": 136,
+      "rgb_mae": 1.7559505974264706,
+      "latency_ms": [
+        460.82592010498047,
+        892.8965568542479
+      ],
+      "conflict": false,
+      "disconnects": 0
+    },
+    "source": {
+      "done": true,
+      "mode": "V2-7500",
+      "sha": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+      "case": "control",
+      "frames": 145,
+      "max_error": 0.0,
+      "outcome": "completed",
+      "gap_mm": 0.011032821069261995,
+      "teacher_Nm": 0.0,
+      "mae_m": 0.17445728008698375,
+      "sim_s": 14.5,
+      "footprint": {
+        "clearance_m": 0.2145124499638158,
+        "compliance": 1.0,
+        "exit_s": null,
+        "tire": null,
+        "clean_m": 7.789848789773894
+      }
+    },
+    "replay": false,
+    "scoped": false
+  },
+  "metrics": {
+    "stats": {
+      "view_frames": 0,
+      "sent": 145,
+      "matched": 145,
+      "decoded": 141,
+      "paired": 141,
+      "rgb_mae": 1.7566934840425532,
+      "latency_ms": [
+        319.8866844177246,
+        650.9609222412109
+      ],
+      "conflict": false,
+      "disconnects": 0
+    },
+    "source": {
+      "done": true,
+      "mode": "V2-7500",
+      "sha": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+      "case": "control",
+      "frames": 145,
+      "max_error": 0.0,
+      "outcome": "completed",
+      "gap_mm": 0.011032821069261995,
+      "teacher_Nm": 0.0,
+      "mae_m": 0.17445728008698375,
+      "sim_s": 14.5,
+      "footprint": {
+        "clearance_m": 0.2145124499638158,
+        "compliance": 1.0,
+        "exit_s": null,
+        "tire": null,
+        "clean_m": 7.789848789773894
+      }
+    },
+    "replay": false,
+    "scoped": false
+  }
+}

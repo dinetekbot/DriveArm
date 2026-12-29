@@ -53,8 +53,21 @@ class Asset:
             part.replace(path)
 
 
-SCENE = Asset(Path("outputs/cw7.zip"), 6360652,
+ORIGINAL_SCENE = Asset(Path("outputs/cw7.zip"), 6360652,
               "1ea8652bcd24fee2ee5a0db49842c79ec20aabd83ac36980cdc7090d2a6745d3")
+PUBLIC_SCENE = Asset(ORIGINAL_SCENE.path, 5949771,
+                     "ebc1fe8b4ca900d020f5e019615dd4df1c598cfb97bdf7040a30dd3bcd7d8bc2")
+
+
+def scene_asset():
+    # Reuse an original owner export only if already installed. Both pins are verified by obtain().
+    path = ORIGINAL_SCENE.path
+    if path.is_file() and path.stat().st_size == ORIGINAL_SCENE.size:
+        return ORIGINAL_SCENE
+    return PUBLIC_SCENE
+
+
+SCENE = scene_asset()
 POLICY = Asset(Path("outputs/cw-policy/backup/drivearm-v2-7500.tar.gz"), 1100136462,
                "fcb05c518a5e4bcce4fd2c10ec3623aa55d6229064be4e7e845965564491f32c")
 

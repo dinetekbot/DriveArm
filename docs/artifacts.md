@@ -4,7 +4,8 @@ Sizes are exact bytes in the reference workspace. For one file the digest is its
 
 | Input | Files | Bytes | SHA-256 |
 |---|---:|---:|---|
-| SO-101 ZIP | 1 | 6,360,652 | `1ea8652bcd24fee2ee5a0db49842c79ec20aabd83ac36980cdc7090d2a6745d3` |
+| Metadata-free SO-101 scene | 1 | 5,949,771 | `ebc1fe8b4ca900d020f5e019615dd4df1c598cfb97bdf7040a30dd3bcd7d8bc2` |
+| Original SO-101 ZIP | 1 | 6,360,652 | `1ea8652bcd24fee2ee5a0db49842c79ec20aabd83ac36980cdc7090d2a6745d3` |
 | Hand Landmarker | 1 | 7,819,105 | `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1` |
 | SmolVLM configuration and tokenizer | 11 | 4,854,715 | `b73791da24c24da95f2bf9fe47d9d95e6cfa871cf631fc4aa7afd32c4f94949e` |
 | Raw 84 | 84 | 563,275,242 | `3837f50062d0899fe5c494bb5ef61edbef472c1d19b8a8331098d94169de9d99` |

@@ -17,6 +17,8 @@ SmolVLA sees one road image and six joint angles. It tells the six arm motors wh
 ### 1. Install and launch
 
 > [!CAUTION]
+> **Public installation is pending.** Live driving requires the [scene and checkpoint](docs/RUNNING.md#launcher). You can watch the recordings above without installing anything.
+>
 > **Use Linux x86-64 with Python 3.11. I recommend a CUDA-compatible NVIDIA GPU for live driving. CPU inference can be much slower than real time.**
 
 ```bash
@@ -88,6 +90,12 @@ I imported Cyberwave’s SO-101 into MuJoCo and used the Python SDK to monitor t
 
 I originally wanted to train and run SmolVLA on Cyberwave. I could upload the checkpoint, but [model registration returned HTTP 403](docs/guides/CYBERWAVE_POLICY.md). I trained the policy externally and run inference locally. The [experimental command bridge](docs/CYBERWAVE_LOOP.md) is available for further testing. It’s separate from monitoring.
 
+![MuJoCo on the left and the independent Cyberwave SDK receiver on the right, at four times wall-clock speed](docs/cyberwave/monitor-4x.gif)
+
+[Watch the 47-second screencast at 4× speed](docs/cyberwave/monitor-4x.mp4) · [Check the telemetry report](docs/cyberwave/telemetry.json)
+
+In this separate CPU test, the receiver matched **20/20 joint samples** and **18/20 camera frames**. The arm was running live inference. The recording covers two simulated seconds of a left turn.
+
 ### Watch telemetry during a drive
 
 1. Run `./setup.sh` once. It installs the SDK and creates a private `.env.drivearm` file. Monitoring is off by default.
@@ -98,7 +106,7 @@ I originally wanted to train and run SmolVLA on Cyberwave. I could upload the ch
 ./demo.sh left
 ```
 
-The new launcher opens a second window when the receiver matches simulated road video with joint measurements. Set `DRIVEARM_TELEMETRY=false` for local driving only. The one-command workflow still needs a live account test.
+The new launcher opens a second window when the receiver matches simulated road video with joint measurements. Set `DRIVEARM_TELEMETRY=false` for local driving only.
 
 ## Explore the experiment
 

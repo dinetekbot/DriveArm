@@ -126,7 +126,7 @@ Run `./demo.sh left` or choose **Live inference** in the normal menu. Enabling m
 
 After the SDK handshake, **DriveArm | Cyberwave return** shows paired video and six angles in radians. Headless runs print results without a window. Look for the report in `outputs/cw-integration/`. Compare `matched` (joint packets verified by timestamp and values) and `paired` (video matched to verified joints) with `sent`. Coverage can vary. A local finish alone does not confirm telemetry delivery.
 
-If monitoring fails, check the IDs, key, sensor and idle state before retrying. Local inference can continue independently. The monitor is limited to 1,200 samples and stops after 210 seconds without data. Set `DRIVEARM_TELEMETRY=false` to disable it. [Previous monitoring results](guides/CYBERWAVE_INTEGRATION.md) were collected with the original launcher. The new launcher and Studio motion remain unverified on a live account.
+If monitoring fails, check the IDs, key, sensor and idle state before retrying. Local inference can continue independently. The monitor is limited to 1,200 samples and stops after 210 seconds without data. Set `DRIVEARM_TELEMETRY=false` to disable it. [Previous monitoring results](guides/CYBERWAVE_INTEGRATION.md) were collected with the original launcher. The [CPU monitoring test](guides/CYBERWAVE_INTEGRATION.md#local-cpu-verification) verified the live SDK return path. A fresh installation, Studio motion and the experimental command bridge remain separate checks.
 
 ## 5. Hosted execution remains blocked
 

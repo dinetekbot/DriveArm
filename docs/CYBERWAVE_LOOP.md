@@ -2,6 +2,8 @@
 
 **Just want to see joint angles and road video?** [Enable monitoring](RUNNING.md#4-monitor-your-own-simulation-through-cyberwave) and run `./demo.sh left`. No worker or session key is needed.
 
+[Watch the verified SDK monitoring run at 4×](cyberwave/monitor-4x.mp4) or [inspect its measurements](cyberwave/telemetry.json).
+
 The command bridge below is a separate experiment. Never run both on the same twin at once. It needs no hosted simulation or Cyberwave model registration. Use two independent processes. Both authenticate to Cyberwave, each with permission for the same isolated simulation twin. A fresh shared random key authenticates one session. No key, checkpoint or image belongs in Git.
 
 The runtime sends a single signed MQTT request per step containing lossless road PNG, six measured positions, step and simulation time. The worker decodes the original camera image. Only RGB and positions go to the frozen predictor with its existing instruction. The reply binds six absolute radian targets to the request digest, nonce, worker and step. Both topics are under `cyberwave/twin/<twin>/drivearm/<session>/`. They are application topics, never hardware commands. There is no socket, file or local fallback carrying live data between processes. HMAC authenticates the messages but anyone granted topic read access could see simulated images and joint data. Use a private workspace.

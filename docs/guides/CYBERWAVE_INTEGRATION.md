@@ -6,6 +6,21 @@ Use Cyberwave as a second observer of the actual simulation. MuJoCo owns the phy
 
 For a new installation, follow the [one-command monitoring guide](../RUNNING.md#4-monitor-your-own-simulation-through-cyberwave). The commands below document the original experiments.
 
+## Local CPU verification
+
+[Watch both windows at 4× wall-clock speed](../cyberwave/monitor-4x.mp4) · [Receiver report](../cyberwave/telemetry.json)
+
+On December 29, 2026, I ran a bounded V2-7500 evaluation on Left turn using the local CPU. MuJoCo and the policy ran locally. A second SDK client received the simulated road feed and six joint measurements. The video shows both windows as captured. Its elapsed counter measures real time, while the simulation pauses between predictions.
+
+| Measurement | Result |
+| --- | --- |
+| Joint samples matched | 20 of 20 |
+| Camera frames paired with joint measurements | 18 of 20 |
+| Disconnects and competing publishers | 0 |
+| Captured time | 188 seconds compressed to 47 seconds |
+
+This two-second simulation clip tests the telemetry path. It does not establish a completed turn, movement in Studio or hosted control. The four earlier runs below are a separate experiment.
+
 ## Run on the prepared Fedora installation
 
 Keep DriveArm in Cyberwave idle. Leave Start Simulation, recording, robot controls and workflows off. Run one command at a time from the project root with internet access.

@@ -76,6 +76,7 @@ combined84/
 *.zip
 *.ndjson
 *.mp4
+!docs/cyberwave/monitor-4x.mp4
 *.webm
 *.avi
 *.mov

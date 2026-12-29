@@ -14,6 +14,8 @@ export DRIVEARM_HEADLESS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MUJOCO_GL=eg
 ./demo.sh replay
 for level in easy normal hard; do
   ./demo.sh map "$level"
+done
+for level in left right v2-easy v2-normal; do
   ./demo.sh preview "$level"
 done
 echo "Public setup passed, including one live Easy prediction. Full laps still require separate runs."

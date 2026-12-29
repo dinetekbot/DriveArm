@@ -16,6 +16,18 @@ class PublicReleaseTests(unittest.TestCase):
         self.asset = release.Asset(path, len(self.data), hashlib.sha256(self.data).hexdigest())
         self.url = "https://example.org/policy.tar.gz"
 
+    def test_clean_download_and_existing_export(self):
+        original = release.Asset(self.asset.path, 3, hashlib.sha256(b"old").hexdigest())
+        with patch.object(release, "ORIGINAL_SCENE", original), patch.object(release, "PUBLIC_SCENE", self.asset):
+            self.assertEqual(release.scene_asset(), self.asset)
+            self.asset.path.write_bytes(b"old")
+            release.scene_asset().obtain(None)
+            self.asset.path.write_bytes(b"bad")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                release.scene_asset().obtain(None)
+            self.asset.path.write_bytes(self.data)
+            release.scene_asset().obtain(None)
+
     def test_resume_then_offline_reuse(self):
         def transfer(args):
             part = Path(args[args.index("--output") + 1])

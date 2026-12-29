@@ -1,0 +1,25 @@
+{
+  "origin": "local-inference",
+  "stats": {
+    "view_frames": 18,
+    "sent": 20,
+    "matched": 20,
+    "decoded": 18,
+    "paired": 18,
+    "rgb_mae": 1.684650462962963,
+    "latency_ms": [
+      206.33554458618164,
+      637.0843172073407
+    ],
+    "conflict": false,
+    "disconnects": 0
+  },
+  "source": {
+    "done": true,
+    "sha": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+    "frames": 20,
+    "case": "Left turn",
+    "truncated": false
+  },
+  "replay": false
+}

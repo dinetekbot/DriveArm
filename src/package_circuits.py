@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
-from release_assets import POLICY, SCENE
+from release_assets import POLICY, SCENE, ORIGINAL_SCENE
 
 OUT = Path("outputs/colab")
 ZIP = OUT / "DriveArm-inputs.zip"
@@ -48,7 +48,7 @@ def bundle():
         with ZipFile(SCENE.path) as scene:
             xml = scene.read("mujoco_scene.xml")
             xml, count = re.subn(rb'(<mujoco model=")env_[a-fA-F0-9-]+(")', rb'\g<1>DriveArm\2', xml)
-            if count != 1:
+            if count != int(SCENE == ORIGINAL_SCENE):
                 raise ValueError("Check scene label before packing")
             z.writestr("outputs/cw7/mujoco_scene.xml", xml)
             for name in scene.namelist():

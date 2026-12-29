@@ -1,14 +1,16 @@
 # Training SmolVLA for DriveArm
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 ## Train on your own demonstrations
 
 Use Linux x86-64, Python 3.11 and one CUDA GPU. Run the commands from the repository root. If you already ran [setup](../RUNNING.md#launcher) with CUDA, use its .venv-fresh environment. To train an existing LeRobot dataset on a separate GPU machine, install the same pinned stack with uv and FFmpeg available. This path needs neither the private V2 checkpoint nor the scene.
 
 ```bash
-backend=$(python3.11 deployment.py cuda) &&
+backend=$(python3.11 src/deployment.py cuda) &&
 uv venv --python 3.11 .venv-fresh &&
 uv pip install --python .venv-fresh/bin/python --torch-backend "$backend" \
-  -r requirements-colab.txt "torch==2.9.1+$backend" "torchvision==0.24.1+$backend" mujoco==4.1.0
+  -r requirements/requirements-colab.txt "torch==2.9.1+$backend" "torchvision==0.24.1+$backend" mujoco==4.1.0
 ```
 
 ### Prepare a training split
@@ -20,8 +22,8 @@ If you have a DriveArm LeRobot v3 training split, point `--dataset` at the direc
 ```bash
 ./demo.sh human --record
 episode=outputs/finger/drive-REPLACE_WITH_YOUR_TIMESTAMP.npz
-.venv-human/bin/python drive.py --replay "$episode"
-.venv-fresh/bin/python human_dataset.py --source "$episode" --output outputs/my-dataset
+.venv-human/bin/python src/drive.py --replay "$episode"
+.venv-fresh/bin/python src/human_dataset.py --source "$episode" --output outputs/my-dataset
 ```
 
 The replay creates direct and corrected motor labels. The exporter validates them against the simulation. Use a new output directory. One episode is enough to check the file format and too little to assess generalization. For a larger collection, see [course collection and splits](COURSES.md) and [the feature contract](LEARNING.md#frame-contract). Keep evaluation routes out of the training split.
@@ -29,15 +31,15 @@ The replay creates direct and corrected motor labels. The exporter validates the
 ### Check, then train
 
 ```bash
-.venv-fresh/bin/python train.py --check --dataset outputs/my-dataset
-.venv-fresh/bin/python fetch_smolvla.py
+.venv-fresh/bin/python src/train.py --check --dataset outputs/my-dataset
+.venv-fresh/bin/python src/fetch_smolvla.py
 sha256sum -c docs/tokenizer.sha256
-.venv-fresh/bin/python train.py --dataset outputs/my-dataset --output outputs/my-policy
+.venv-fresh/bin/python src/train.py --dataset outputs/my-dataset --output outputs/my-policy
 ```
 
 The CPU-compatible check validates the 10 Hz training split, camera, task, episode boundaries, six-joint order and normalization statistics. Stop on any failure. The downloader retrieves the pinned public base model and backbone configuration. The trainer verifies the base weight digest and uses a private FP32 configuration copy.
 
-[train.py](../../train.py) accepts local paths, including absolute paths. Choose a new output directory. It runs the existing [LeRobot training pipeline](../../train_colab.py) with batch size four, seed 21 and 5,000 updates. The final checkpoint goes under `outputs/my-policy/run/checkpoints/last/pretrained_model`. Only the final step is saved. No model is uploaded and the demo keeps using frozen V2-7500. The new entry point has not completed an end-to-end GPU training run.
+[src/train.py](../../src/train.py) accepts local paths, including absolute paths. Choose a new output directory. It runs the existing [LeRobot training pipeline](../../src/train_colab.py) with batch size four, seed 21 and 5,000 updates. The final checkpoint goes under `outputs/my-policy/run/checkpoints/last/pretrained_model`. Only the final step is saved. No model is uploaded and the demo keeps using frozen V2-7500. The new entry point has not completed an end-to-end GPU training run.
 
 This is a new fine-tuning experiment. To reproduce the original balanced 84-episode V2 protocol, see [the historical GPU layout](../RUNNING.md#original-v2-gpu-layout) and [V2 training protocol](V2_EXPERIMENT.md). The original `bash v2stage.sh new` expects a staged v2src tree, fixed dataset counts, evaluation locks and workstation resource guards.
 
@@ -127,7 +129,7 @@ ZIP supports deployment but lacks training state.
   laptop, the same export works without any GPU. From the project root run
 
 ```bash
-HF_HOME=$PWD/outputs/hf-cache outputs/learning-env/bin/python train_colab.py check \
+HF_HOME=$PWD/outputs/hf-cache outputs/learning-env/bin/python src/train_colab.py check \
     --cpu --resume "$HOME/Downloads/resume-001500.zip"
 ```
 
@@ -187,7 +189,7 @@ Use a fresh destination for each policy.
 
 ```bash
 unzip -n outputs/DriveArm-policy.zip -d outputs/first-policy
-MUJOCO_GL=egl outputs/learning-env/bin/python drive_policy.py \
+MUJOCO_GL=egl outputs/learning-env/bin/python src/drive_policy.py \
     outputs/first-policy/DriveArm --road left --seed 0 --ticks 10
 ```
 
@@ -205,7 +207,7 @@ the run. This is simulation only. The trace is a diagnostic, not a lane score.
 
 ```bash
 export HF_HOME=$PWD/outputs/hf-cache MUJOCO_GL=egl
-outputs/learning-env/bin/python package_training.py
+outputs/learning-env/bin/python src/package_training.py
 outputs/learning-env/bin/python -m unittest -v tests.test_training tests.test_recovery tests.test_human_dataset
 ```
 

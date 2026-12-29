@@ -1,5 +1,7 @@
 # DriveArm
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](RUNNING.md).
+
 What if I could give my family a personal driver and keep the car we already own?
 
 I wondered whether I could teach a robot to drive a conventional car using the same physical controls I use. If it could turn the steering wheel with its own arm, it wouldn't need access to the car's electronic steering system. Could it learn how far to turn just by watching the road and feeling where its joints are?
@@ -23,7 +25,7 @@ For the next challenge I built [three closed circuits](CIRCUITS.md). You can pre
 
 I chose the SO-101 because I wanted to learn how to teach a robot a physical skill, and Cyberwave had a model I could work with even though I didn't own the hardware. Steering gave me one continuous task I could isolate. I could set a steady propulsion speed and see exactly what happened when the arm turned the wheel a little too early or too far.
 
-I started with a [steering fixture](../steering.py), then built the [roadster](../vehicle.py) around the arm's reach. The chassis moves freely and the tires roll against the road. A MuJoCo constraint keeps the gripper attached to a peg on the wheel. That gave me a secure grip for the experiment, so the robot could concentrate on steering.
+I started with a [steering fixture](../src/steering.py), then built the [roadster](../src/vehicle.py) around the arm's reach. The chassis moves freely and the tires roll against the road. A MuJoCo constraint keeps the gripper attached to a peg on the wheel. That gave me a secure grip for the experiment, so the robot could concentrate on steering.
 
 The front wheels have steering servos. Their angles come from the **measured rotation of the steering wheel**, with the inside tire turning more sharply than the outside tire. If the arm misses its target, the car has to live with the turn the arm actually made.
 
@@ -59,7 +61,7 @@ flowchart TD
 
 I checked the drives for tracking interruptions, grip separation, joint limits, torque and replay error. On the two-lane courses I also checked that the entire footprint of every tire stayed in the right lane during teaching and replay. For V2 I recalibrated all 24 original drives with the same method I used for the new ones.
 
-I chose [SmolVLA](../drivearm_policy.py), a compact vision-language-action model, because I could start with a pretrained robot policy and teach it from my own drives. At every decision it gets one 320 × 200 road image, six measured joint angles and the instruction *“Steer the vehicle along the road.”* The webcam, lane coordinates and vehicle pose stay out of the model. It predicts 50 moves ahead, each with a target angle for all six motors. I apply only the first move for a tenth of a second, then give it a fresh view of the road. There's no steering correction during autonomous driving.
+I chose [SmolVLA](../src/drivearm_policy.py), a compact vision-language-action model, because I could start with a pretrained robot policy and teach it from my own drives. At every decision it gets one 320 × 200 road image, six measured joint angles and the instruction *“Steer the vehicle along the road.”* The webcam, lane coordinates and vehicle pose stay out of the model. It predicts 50 moves ahead, each with a target angle for all six motors. I apply only the first move for a tenth of a second, then give it a fresh view of the road. There's no steering correction during autonomous driving.
 
 ## Which model would I put behind the wheel?
 
@@ -150,12 +152,12 @@ python falling_ball.py
 The roadster needs the DriveArm SO-101 scene export. If you have the trusted Cyberwave ZIP, replace the path below. Skip the import if `outputs/cw7/mujoco_scene.xml` and its meshes are already present.
 
 ```bash
-python export_arm.py /path/to/mujoco_scene.zip
-python vehicle.py
-python vehicle.py --viewer --scenario left --camera cockpit
+python src/export_arm.py /path/to/mujoco_scene.zip
+python src/vehicle.py
+python src/vehicle.py --viewer --scenario left --camera cockpit
 ```
 
-With authorized DriveArm workspace access, you can alternatively install `cyberwave==0.7.6`, set `CYBERWAVE_API_KEY` and `CYBERWAVE_ENVIRONMENT_UUID` privately and run `python export_arm.py` without the ZIP. The viewer needs a graphical desktop and shows a scripted steering check. The scene export, human datasets and trained weights aren't bundled with this repository.
+With authorized DriveArm workspace access, you can alternatively install `cyberwave==0.7.6`, set `CYBERWAVE_API_KEY` and `CYBERWAVE_ENVIRONMENT_UUID` privately and run `python src/export_arm.py` without the ZIP. The viewer needs a graphical desktop and shows a scripted steering check. The scene export, human datasets and trained weights aren't bundled with this repository.
 
 For a closer look, start with [teaching and replay](guides/TEACHING.md), [finger controls](guides/FINGER.md) and [road generation](guides/COURSES.md). The [dataset notes](guides/LEARNING.md) and [first training experiment](guides/TRAINING.md) cover the original learning pipeline.
 

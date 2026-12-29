@@ -1,5 +1,7 @@
 # DriveArm V2 experiment record
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 the GPU workstation runs the official LeRobot 0.4.4 trainer in the existing isolated environment. The input is the checksummed combined release with 84 accepted episodes and 16,444 frames. Both cohorts use delay-aware action labels. V2 starts from the original pretrained model. The training process checks the pretrained weights, the dataset statistics, the camera mapping, action inversion, pad masks, batch indices, precision and numerical finiteness. The policy receives the road image, measured six-axis arm position and constant task. It executes one absolute target from each predicted 50-action chunk at 10 Hz. Evaluation pauses physics during each prediction. No road coordinates, speed or steering corrections enter the policy.
 
 ## Sampling and selection
@@ -12,7 +14,7 @@ A clean finish requires the full tire envelope to stay within the lane throughou
 
 ## Reproduction
 
-Run the lightweight checks on Fedora with `python3 -m unittest tests.test_v2_protocol`. The workstation uses `v2stage.sh` in the dedicated root with `v2_train.py`, `verified_run.py`, `train_colab.py`, `v2_protocol.py`, `v2_eval.py`, `stress_run.py` and `v2_score.py` in v2src. Keep the two locks at the workstation project root. A fresh run requires a clean V2 output namespace. Never overwrite existing run files. The first training segment uses `bash v2stage.sh new`. The queue in `v2_continue.sh` waits for that tmux session, then evaluates 5,000, resumes from the verified checkpoint, and evaluates 10,000 sequentially. Run `PYTHONPATH="$PWD" python v2src/v2_score.py dev-5000 dev-10000` to compare. Selection adds `--select` once with all eligible development tags. This creates an exclusive selection file that fixes the policy digest before final evaluation. Use `bash v2stage.sh final-STEP` with that chosen step only. Fedora analysis uses `python3 v2_report.py dev-5000 dev-7500 dev-8750 dev-10000 final-STEP` after syncing the metrics.
+Run the lightweight checks on Fedora with `python3 -m unittest tests.test_v2_protocol`. The workstation uses `v2stage.sh` in the dedicated root with `v2_train.py`, `verified_run.py`, `src/train_colab.py`, `src/v2_protocol.py`, `v2_eval.py`, `src/stress_run.py` and `src/v2_score.py` in v2src. Keep the two locks at the workstation project root. A fresh run requires a clean V2 output namespace. Never overwrite existing run files. The first training segment uses `bash v2stage.sh new`. The queue in `v2_continue.sh` waits for that tmux session, then evaluates 5,000, resumes from the verified checkpoint, and evaluates 10,000 sequentially. Run `PYTHONPATH="$PWD" python v2src/v2_score.py dev-5000 dev-10000` to compare. Selection adds `--select` once with all eligible development tags. This creates an exclusive selection file that fixes the policy digest before final evaluation. Use `bash v2stage.sh final-STEP` with that chosen step only. Fedora analysis uses `python3 v2_report.py dev-5000 dev-7500 dev-8750 dev-10000 final-STEP` after syncing the metrics.
 
 ## Storage and safeguards
 

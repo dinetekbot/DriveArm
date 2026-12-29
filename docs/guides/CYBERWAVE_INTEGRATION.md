@@ -1,5 +1,7 @@
 # DriveArm submission integration
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 Use Cyberwave as a second observer of the actual simulation. MuJoCo owns the physics and V2-7500 runs on the existing GPU workstation. Cyberwave carries the six measured joint states over MQTT and provides WebRTC signaling for the road camera. A separate SDK client receives both streams. The desktop viewer displays the returned video and returned positions. The simulator never reads the return stream.
 
 ## Run on the prepared Fedora installation
@@ -8,16 +10,16 @@ Keep DriveArm in Cyberwave idle. Leave Start Simulation, recording, robot contro
 
 ```bash
 # Read-only identity, sensor, simulation and credit checks
-.venv/bin/python cw_link.py
+.venv/bin/python src/cw_link.py
 
 # Play the saved V2 observation sequence through Cyberwave, no GPU required
-bash cw_demo.sh replay
+bash scripts/cw_demo.sh replay
 
 # Alternatively, run a fresh autonomous right turn over the existing SSH session
-bash cw_demo.sh auto
+bash scripts/cw_demo.sh auto
 
 # Or drive locally with the existing MediaPipe interface for up to 30 simulation seconds
-bash cw_demo.sh teach
+bash scripts/cw_demo.sh teach
 ```
 
 In teaching mode point up, press C to calibrate and Space to start, tilt the index finger, then quit with Q. Only simulated road imagery leaves the machine. Wait for the connection handshake before expecting a window. Look for the moving road, increasing sample number, simulation time and six values in radians. Replay is labeled. The viewer closes automatically. Inspect the printed RETURN counts and per-run JSON in outputs/cw-integration. Successful transport requires all joint states and at least three paired frames. Report actual visual coverage separately. Never judge driving by the monitor's wall-clock speed.
@@ -25,22 +27,22 @@ In teaching mode point up, press C to calibrate and Space to start, tilt the ind
 For a local return recording use the following command with ffmpeg and libx264 installed.
 
 ```bash
-OPENBLAS_NUM_THREADS=1 timeout 360 .venv/bin/python cw_monitor.py --file outputs/cw-integration/control.ndjson --record-return
+OPENBLAS_NUM_THREADS=1 timeout 360 .venv/bin/python src/cw_monitor.py --file outputs/cw-integration/control.ndjson --record-return
 ```
 
 This is an overlay for the existing private DriveArm installations. The git branch alone does not contain the full V2 workspace, datasets, checkpoint, saved observation stream or access settings. Use Python 3.11, the project's existing .venv with cyberwave[camera]==0.7.6, NumPy and OpenCV, and CYBERWAVE_API_KEY from the local environment or ignored .env. An initial display attempt failed with headless OpenCV. The viewer and teacher now run separately in outputs/finger/venv/bin/python with GUI OpenCV, MuJoCo and MediaPipe. Override with DRIVEARM_GUI_PYTHON. The SDK version is pinned because the recording opt-out uses a private streamer attribute.
 
-The private outputs/cw-integration/connection.env exports DRIVEARM_HOST, DRIVEARM_ROOT and DRIVEARM_SOCKET for an authenticated SSH control session. Keep it local and mode 0600. cw_run.sh checks the socket and remote path. The SDK key stays on Fedora. cw_drive.sh uses the existing GPU guards and environment, a bounded run, free-space checks and a 39 GiB project cutoff. The workstation already has cw_drive.sh at the project root and cw_source.py under cwsrc. To reproduce the observer on a fresh copy of the approved workstation workspace, copy v2src/stress_run.py into a new cwsrc directory and apply the patch there only.
+The private outputs/cw-integration/connection.env exports DRIVEARM_HOST, DRIVEARM_ROOT and DRIVEARM_SOCKET for an authenticated SSH control session. Keep it local and mode 0600. scripts/cw_run.sh checks the socket and remote path. The SDK key stays on Fedora. cw_drive.sh uses the existing GPU guards and environment, a bounded run, free-space checks and a 39 GiB project cutoff. The workstation already has cw_drive.sh at the project root and src/cw_source.py under cwsrc. To reproduce the observer on a fresh copy of the approved workstation workspace, copy v2src/stress_run.py into a new cwsrc directory and apply the patch there only.
 
 ```bash
 # Expected original SHA256 56958bee2cf53a1f50aeda9519167ed3b97f6c9558430a556976a9abd8d213c3
 sha256sum cwsrc/stress_run.py
-(cd cwsrc && patch -p1 < ../cw_observer.patch)
+(cd cwsrc && patch -p1 < ../reports/cw_observer.patch)
 ```
 
 ## Evidence and limits
 
-[Sanitized measurements](../../cw_results.json) retain the source and receiver summaries. Each autonomous run used the development control layout. No held-out evaluation or new training occurred.
+[Sanitized measurements](../../reports/cw_results.json) retain the source and receiver summaries. Each autonomous run used the development control layout. No held-out evaluation or new training occurred.
 
 | Experiment | Exact joint packets | Distinct paired video frames | Distinct viewer updates | MQTT median / p95 ms |
 |---|---:|---:|---:|---:|
@@ -59,7 +61,7 @@ For teaching the observer wraps the existing Episode.tick in the child process. 
 
 ```bash
 OPENBLAS_NUM_THREADS=1 .venv/bin/python -m unittest tests.test_cw_integration
-OPENBLAS_NUM_THREADS=1 outputs/finger/venv/bin/python cw_teaching_check.py
+OPENBLAS_NUM_THREADS=1 outputs/finger/venv/bin/python src/cw_teaching_check.py
 ```
 
 ## Native integration review
@@ -71,7 +73,7 @@ OPENBLAS_NUM_THREADS=1 outputs/finger/venv/bin/python cw_teaching_check.py
 
 ## Studio handoff
 
-The prior feature/11-cyberwave-runtime probe delivered 1,200 shoulder updates and the owner saw shoulder motion. Its private stream worked with an explicit instance but automatic video discovery failed. The twin exposed no camera. Following the [schema reference](https://docs.cyberwave.com/feature-reference/edit-universal-schema), we used twins.add_sensor on the existing twin after generic updates returned HTTP 400. The new base-relative color_camera is discoverable through list_camera_sensor_ids. An initial strict array comparison failed. Checking by name and content verified seven links, six joints and six actuators against the catalog. cw_sensor.py defaults to inspection. No repeat write is needed.
+The prior feature/11-cyberwave-runtime probe delivered 1,200 shoulder updates and the owner saw shoulder motion. Its private stream worked with an explicit instance but automatic video discovery failed. The twin exposed no camera. Following the [schema reference](https://docs.cyberwave.com/feature-reference/edit-universal-schema), we used twins.add_sensor on the existing twin after generic updates returned HTTP 400. The new base-relative color_camera is discoverable through list_camera_sensor_ids. An initial strict array comparison failed. Checking by name and content verified seven links, six joints and six actuators against the catalog. src/cw_sensor.py defaults to inspection. No repeat write is needed.
 
 The [WebRTC consumer](https://docs.cyberwave.com/overview/tools/custom-webrtc-consumer) now receives simulation video with no private instance ID. This tests SDK routing. Studio discovery is still unverified. For the browser check, refresh DriveArm, select SO-101, inspect its sensor schema if available, then open Simulate without starting physics. Dismiss the Start prompt. Run the replay command and look in the selected twin sidebar for a moving road image and in the viewport for matching arm movement. Compare against the local receiver. The [editor](https://docs.cyberwave.com/feature-reference/environment-editor) can differ by version. No Monitor menu was visible in the supplied screenshots. A camera icon or generic scene preview alone does not confirm reception.
 

@@ -33,7 +33,7 @@ flowchart TD
 
 [MuJoCo](https://mujoco.readthedocs.io/) integrates the vehicle at 500 Hz. A `connect` equality constraint holds two points together at the gripper and peg. It permits relative rotation. There is no learned grasp or full mechanical steering rack. Teaching disables all six arm motors. Active replay and autonomy disable the wheel motor. The two directions in the diagram are mutually exclusive.
 
-In [vehicle.drive](../vehicle.py), let L be wheelbase, W track width, R tire radius, v forward speed and θ the measured wheel angle in radians. For side s = +1 on the left and −1 on the right, the simplified Ackermann geometry uses
+In [vehicle.drive](../src/vehicle.py), let L be wheelbase, W track width, R tire radius, v forward speed and θ the measured wheel angle in radians. For side s = +1 on the left and −1 on the right, the simplified Ackermann geometry uses
 
 ```text
 curvature k = tan(clip(θ, −0.36, 0.36)) / L

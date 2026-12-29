@@ -2,11 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 die(){ echo "$*" >&2; exit 1; }
-source ./device.sh
+source ./scripts/device.sh
 if [[ ${1:-} == doctor ]]; then
  py=.venv-fresh/bin/python
  [[ -x $py ]] || py=python3.11
- exec "$py" deployment.py doctor
+ exec "$py" src/deployment.py doctor
 fi
 archive=outputs/cw-policy/backup/drivearm-v2-7500.tar.gz
 menu(){
@@ -61,7 +61,7 @@ case "$1" in
      set -- --dataset "$dataset" --output "$output"
    fi
    [[ -x .venv-fresh/bin/python ]] || die "Run ./setup.sh fresh first. See docs/guides/TRAINING.md."
-   exec .venv-fresh/bin/python train.py "$@";;
+   exec .venv-fresh/bin/python src/train.py "$@";;
  training-s) shift; set -- fresh v2-easy "$@";;
  long-weave) shift; set -- fresh v2-normal "$@";;
  left|right|easy|normal|hard|v2-easy|v2-normal|v2-hard|demo-easy|demo-normal|demo-hard) set -- fresh "$@";;
@@ -73,7 +73,7 @@ envname=$mode
 case "$mode" in
  smoke) envname=fresh;;
  map) envname=replay;;
- record) exec ./record_v3.sh "$@";;
+ record) exec ./scripts/record_v3.sh "$@";;
  replay|human|preview|fresh|cyberwave|worker) ;;
  *) die "Run ./demo.sh --help to see the available demos.";;
 esac
@@ -98,9 +98,9 @@ if [[ $mode == cyberwave || $mode == worker ]]; then
 fi
 if [[ ! -x $py ]] || ! grep -qsx ready ".venv-$envname/drivearm-ready"; then
  if [[ $envname != replay ]]; then
-   if ! python3.11 release_assets.py "$envname" --check; then
+   if ! python3.11 src/release_assets.py "$envname" --check; then
      if [[ -f $archive.partial && -f outputs/cw-policy/private-import.json && ( $mode == fresh || $mode == worker ) ]]; then
-       echo "Private download incomplete. If stopped, resume with .venv/bin/python cw_recover.py fetch" >&2
+       echo "Private download incomplete. If stopped, resume with .venv/bin/python src/cw_recover.py fetch" >&2
      fi
      exit 1
    fi
@@ -122,9 +122,9 @@ case "$mode" in
  if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} && ${DRIVEARM_HEADLESS:-0} != 1 ]]; then
    exec "$py" -I -m webbrowser -t "file://$PWD/$media"
  fi;;
- preview) exec "$py" challenge.py "$config" --views "outputs/$level-views.jpg";;
+ preview) exec "$py" src/challenge.py "$config" --views "outputs/$level-views.jpg";;
  smoke)
-   exec "$py" challenge.py "$config" --evaluate "$policy" --device "$device" --smoke;;
+   exec "$py" src/challenge.py "$config" --evaluate "$policy" --device "$device" --smoke;;
  fresh)
    out="outputs/$level-$(date +%s)"
    name=$(python3.11 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$config")
@@ -141,9 +141,9 @@ case "$mode" in
      echo "Headless mode. No desktop window will open."
    fi
    echo "Video preview after the drive: $PWD/$out/lap.mp4"
-   exec "$py" challenge.py "$config" --evaluate "$policy" --device "$device" --out "$out" "${view[@]}";;
- human) exec "$py" drive.py "$@";;
+   exec "$py" src/challenge.py "$config" --evaluate "$policy" --device "$device" --out "$out" "${view[@]}";;
+ human) exec "$py" src/drive.py "$@";;
  cyberwave|worker)
- if [[ $mode == worker ]]; then exec "$py" cw_loop.py worker policy --device "$device" --policy "$policy" --ticks 3; fi
- exec "$py" cw_loop.py runtime policy --ticks 3;;
+ if [[ $mode == worker ]]; then exec "$py" src/cw_loop.py worker policy --device "$device" --policy "$policy" --ticks 3; fi
+ exec "$py" src/cw_loop.py runtime policy --ticks 3;;
 esac

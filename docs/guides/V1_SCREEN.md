@@ -1,5 +1,7 @@
 # DriveArm V1 | Frozen robustness benchmark
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 46 trial measurements (`outputs/stress/results84.csv`) · Aggregates (`outputs/stress/score84.json`) · Evaluation lock (`outputs/v1-benchmark-lock.json`)
 
 The original step-5,000 weights matched the verified SHA-256 digest. The native policy ran on the GPU workstation in FP32 with seed 21, horizon one and paused 10 Hz simulation-time control. The inputs were the road image, six measured joint positions and unchanged task. The baseline trace check passed. The arm operated the passive handwheel throughout. The screen retained traces and results only to keep storage bounded.

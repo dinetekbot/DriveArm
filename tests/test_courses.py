@@ -145,6 +145,7 @@ class Courses(unittest.TestCase):
             speed=0.45,
             seed=7,
             road="straight",
+            scenario=None,
             seconds=60,
         )
         course = roads.Road(args.road, "train", args.seed)

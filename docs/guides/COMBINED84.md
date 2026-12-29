@@ -1,5 +1,7 @@
 # DriveArm V2 | Validated 84-episode release
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 ## Selection and calibration
 
 The frozen allowlist (`outputs/lerobot/combined-84/allowlist.json`) takes the 24 V1 IDs in original export order and one counted file for each V2 plan ID. Never glob a recording directory for this release. The 23 rejected attempts, duplicate assignment and unverified file are excluded. Re-running with a changed selection fails. Use a distinct output directory for any later revision.

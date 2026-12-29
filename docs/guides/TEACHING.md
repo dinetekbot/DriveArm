@@ -1,5 +1,7 @@
 # Teaching the SO-101 through the wheel
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 Issue 13 · [12-second comparison](../../docs/teaching/sweep.mp4) · [Sweep metrics](../../docs/teaching/sweep.json) · [Bend metrics](../../docs/teaching/bends.json)
 
 [![Simultaneous cockpit views and wheel measurements](../../docs/teaching/sweep.jpg)](../../docs/teaching/sweep.mp4)
@@ -19,7 +21,7 @@ the repository root with the existing virtual environment or create one first.
 ```bash
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python teaching.py
+python src/teaching.py
 python -m unittest -v tests.test_teaching tests.test_vehicle
 ```
 
@@ -97,7 +99,7 @@ peak path offset below 10 mm and absolute lag below 10 ms on these fixtures.
 ## Local data
 
 Each run writes a compressed NPZ in outputs/teaching, plus one JSON report
-per profile. Use --output with teaching.py to select another directory.
+per profile. Use --output with src/teaching.py to select another directory.
 Each archive has 6,001 states including the terminal observation and 6,000
 control intervals. Row i of ctrl and force applies from time[i] to time[i+1].
 

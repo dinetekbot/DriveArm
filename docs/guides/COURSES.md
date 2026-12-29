@@ -1,5 +1,7 @@
 # Human driving courses · Issue 19
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 ![Seed 0 training roads through the road camera. Straight and left above, right and S below.](../../docs/roadster/right-lanes.jpg)
 
 ## Collect a drive
@@ -8,7 +10,7 @@ Use the existing [finger setup](FINGER.md) and [learning environment](LEARNING.m
 Enable the webcam. Start with a training course.
 
 ```bash
-MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --road straight --seed 0 --split train --record
+MUJOCO_GL=egl outputs/finger/venv/bin/python src/drive.py --road straight --seed 0 --split train --record
 ```
 
 Press C with the index finger upright, then Space. Drive down the middle of the right lane. Keep the dashed divider on your
@@ -35,13 +37,13 @@ speed. Keep speed fixed for comparisons since the policy does not observe it.
 Launch a separate session for held-out drives.
 
 ```bash
-MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --road left --seed 0 --split eval --record
+MUJOCO_GL=egl outputs/finger/venv/bin/python src/drive.py --road left --seed 0 --split eval --record
 export HF_HOME=$PWD/outputs/hf-cache MUJOCO_GL=egl
-outputs/learning-env/bin/python collect.py --output outputs/lerobot/courses-v1
+outputs/learning-env/bin/python src/collect.py --output outputs/lerobot/courses-v1
 outputs/learning-env/bin/python -m unittest -v tests.test_courses tests.test_human_dataset tests.test_drive tests.test_teaching tests.test_vehicle
 ```
 
-Choose a new output directory per export. By default both splits need accepted runs. For an initial training set only, use `collect.py --train-only --output outputs/lerobot/right-v2-01`. This skips evaluation drives and preserves their split assignment.
+Choose a new output directory per export. By default both splits need accepted runs. For an initial training set only, use `src/collect.py --train-only --output outputs/lerobot/right-v2-01`. This skips evaluation drives and preserves their split assignment.
 The exporter independently repeats replay and writes two LeRobot v3 roots
 with separate statistics. Use only train for model fitting, normalization
 and calibration choices. Reserve eval for final comparisons. The manifest
@@ -71,7 +73,7 @@ To diagnose old or new recordings without writing sidecars, pass one or
 more raw NPZ paths to the inspection command.
 
 ```bash
-outputs/finger/venv/bin/python collect.py --inspect outputs/courses/drive-*.npz
+outputs/finger/venv/bin/python src/collect.py --inspect outputs/courses/drive-*.npz
 ```
 
 The inspector skips direct and corrected replay sidecars. Each stage reports center mean absolute and peak error,

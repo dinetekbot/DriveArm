@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 MUJOCO_GL=${MUJOCO_GL:-egl}
-source ./device.sh
+source ./scripts/device.sh
 mode=${1:-all}
 die(){ echo "$*" >&2; exit 1; }
 case "$mode" in
@@ -15,16 +15,16 @@ if [[ $mode == all ]]; then
  echo "1/4  Checking offline replay and maps"
  ./setup.sh replay
  echo "2/4  Preparing the SO-101 scene and frozen model"
- python3.11 release_assets.py fresh --check
+ python3.11 src/release_assets.py fresh --check
  ./setup.sh fresh
  echo "3/4  Preparing webcam driving and recording"
  ./setup.sh human
  echo "4/4  Checking cameras and one real V2-7500 prediction on Easy"
  py=.venv-fresh/bin/python
  for level in easy normal hard; do
-   "$py" challenge.py "circuits/$level.json" --views "outputs/$level-views.jpg"
+   "$py" src/challenge.py "circuits/$level.json" --views "outputs/$level-views.jpg"
  done
- "$py" challenge.py circuits/easy.json --evaluate outputs/cw-policy/backup/policy --smoke --device "$device"
+ "$py" src/challenge.py circuits/easy.json --evaluate outputs/cw-policy/backup/policy --smoke --device "$device"
  echo "Local demos ready. Run ./demo.sh or ./demo.sh easy"
  exit 0
 fi
@@ -43,7 +43,7 @@ fi
 [[ $(uname -sm) == 'Linux x86_64' ]] || die "Simulation setup targets Linux x86-64."
 mkdir -p outputs
 if [[ $mode == fresh || $mode == worker ]]; then
- backend=$(python3.11 deployment.py "$device")
+ backend=$(python3.11 src/deployment.py "$device")
  echo "Selected PyTorch wheel: $backend"
  command -v ffmpeg >/dev/null || die "Install FFmpeg and rerun setup."
  if ! command -v uv >/dev/null; then
@@ -52,31 +52,31 @@ if [[ $mode == fresh || $mode == worker ]]; then
    export PATH="$PWD/$envdir/bin:$PATH"
  fi
 fi
-"$py" release_assets.py "$mode"
+"$py" src/release_assets.py "$mode"
 if [[ $mode == fresh || $mode == worker ]]; then
  extra=()
  if [[ $mode == worker ]]; then extra+=('cyberwave[camera]==0.7.6' aiortc==1.16.0 av==16.1.0 paho-mqtt==2.2.0); fi
- uv pip install --python "$py" --torch-backend "$backend" -r requirements-colab.txt \
+ uv pip install --python "$py" --torch-backend "$backend" -r requirements/requirements-colab.txt \
    "torch==2.9.1+$backend" "torchvision==0.24.1+$backend" mujoco==4.1.0 "${extra[@]}"
  uv pip check --python "$py"
  mkdir -p outputs/v2-logs
  cp -n docs/v2-verified-007500.json outputs/v2-logs/
  cmp docs/v2-verified-007500.json outputs/v2-logs/v2-verified-007500.json
- "$py" - <<'PY'
+ PYTHONPATH=src "$py" - <<'PY'
 from fetch_smolvla import fetch, VLM, BACKBONE
 from cw_recover import TOKEN_FILES
 for name in TOKEN_FILES:
     fetch(VLM, BACKBONE, name)
 PY
  sha256sum -c docs/tokenizer.sha256 || die "Check outputs/smolvlm-config against the pinned revision."
- "$py" cw_recover.py restore
- "$py" cw_recover.py verify
+ "$py" src/cw_recover.py restore
+ "$py" src/cw_recover.py verify
 else
  "$py" -m ensurepip >/dev/null
  case "$mode" in
  preview) deps=(-r requirements.txt opencv-python-headless==4.14.0.94);;
- cyberwave) deps=(-r requirements-cyberwave.txt);;
- human) deps=(-r requirements-finger.txt)
+ cyberwave) deps=(-r requirements/requirements-cyberwave.txt);;
+ human) deps=(-r requirements/requirements-finger.txt)
  mkdir -p outputs/finger
  task=outputs/finger/hand_landmarker.task
  if [[ ! -f $task ]]; then
@@ -89,9 +89,9 @@ else
  "$py" -m pip install "${deps[@]}"
  "$py" -m pip check
  if [[ $mode == human ]]; then
-   "$py" -c 'import drive, mediapipe, cv2'
+   PYTHONPATH=src "$py" -c 'import drive, mediapipe, cv2'
  fi
 fi
-if [[ $mode != worker ]]; then "$py" export_arm.py outputs/cw7.zip; fi
+if [[ $mode != worker ]]; then "$py" src/export_arm.py outputs/cw7.zip; fi
 echo ready > "$ready"
 echo "Environment ready for $mode."

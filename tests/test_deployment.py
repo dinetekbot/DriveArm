@@ -38,7 +38,7 @@ class SelectionTests(TestCase):
 
     def test_shell_device_option(self):
         for args in ("--device cuda easy", "easy --device=cuda"):
-            cmd = f'set -- {args}; source ./device.sh; echo "$device $*"'
+            cmd = f'set -- {args}; source ./scripts/device.sh; echo "$device $*"'
             self.assertEqual(subprocess.check_output(["bash", "-c", cmd], text=True), "cuda easy\n")
         for script in ("./setup.sh", "./demo.sh"):
             self.assertEqual(subprocess.run([script, "--device", "invalid"], capture_output=True).returncode, 2)

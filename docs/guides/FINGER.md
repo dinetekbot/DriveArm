@@ -1,5 +1,7 @@
 # DriveArm with one index finger
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 Issue 15 builds on the
 [passive teaching mechanism](TEACHING.md). This is a local simulation only.
 
@@ -8,7 +10,7 @@ Issue 15 builds on the
 From the repository root run
 
 ```bash
-MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --record
+MUJOCO_GL=egl outputs/finger/venv/bin/python src/drive.py --record
 ```
 
 Omit `--record` to practice without saving. The window opens paused. Click it
@@ -54,7 +56,7 @@ is missing, check the privacy key and `ls /dev/video*`.
 
 ```bash
 python3.11 -m venv outputs/finger/venv
-outputs/finger/venv/bin/python -m pip install --only-binary=:all: -r requirements-finger.txt
+outputs/finger/venv/bin/python -m pip install --only-binary=:all: -r requirements/requirements-finger.txt
 outputs/finger/venv/bin/python -m pip check
 curl -fLsS https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o outputs/finger/hand_landmarker.task
 echo 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  outputs/finger/hand_landmarker.task' | sha256sum -c -
@@ -67,7 +69,7 @@ Use the exact path printed at exit. For the newest original drive in this checko
 
 ```bash
 episode=$(ls -t outputs/finger/drive-[0-9]*[0-9].npz | head -1)
-outputs/finger/venv/bin/python drive.py --replay "$episode"
+outputs/finger/venv/bin/python src/drive.py --replay "$episode"
 ```
 
 The command simulates fresh direct and corrected SO-101 runs and writes

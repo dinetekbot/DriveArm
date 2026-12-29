@@ -2,7 +2,7 @@
 
 The target is 60 new admissions plus the preserved 24 baseline drives. No collection, training or evaluation runs are part of preparation. Wait until the Fedora thermal issue is resolved before opening the live interface. Monday's GPU pilot comes first.
 
-Complete CSV (`outputs/v2-curriculum.csv`) · Machine-readable plan (`outputs/v2-curriculum.json`) · Progress (`outputs/v2-progress.json`) · [Editable recipe](../../v2_plan.csv)
+Complete CSV (`outputs/v2-curriculum.csv`) · Machine-readable plan (`outputs/v2-curriculum.json`) · Progress (`outputs/v2-progress.json`) · [Editable recipe](../../docs/v2_plan.csv)
 
 ## Order and operator workflow
 
@@ -23,7 +23,7 @@ Each row has one primary skill. The level labels indicate overall difficulty, no
 From the repository root, preview the next outstanding ID and refresh the progress report without opening the webcam.
 
 ```bash
-python3 -BS curriculum.py --next
+python3 -BS src/curriculum.py --next
 ```
 
 Recording automatically launches outputs/finger/venv with desktop OpenCV and defaults to EGL for MuJoCo. The SDK environment can stay activated.
@@ -31,8 +31,8 @@ Recording automatically launches outputs/finger/venv with desktop OpenCV and def
 Once approved for collection, use one of these commands. The second selects a particular ID.
 
 ```bash
-python3 curriculum.py --record next
-python3 curriculum.py --record V2-023
+python3 src/curriculum.py --record next
+python3 src/curriculum.py --record V2-023
 ```
 
 The plan pins the split, pose and conditions. C calibrates, Space starts or pauses, R saves a partial attempt and retries, Q saves and exits. The seed key is disabled. An accepted finish closes this session. Rejected attempts remain under outputs/courses-v2 with their quality reports. Use --next again to see the remaining work. A missing quality report is pending, never an admission. The first valid unique trajectory per ID counts. Consult the raw quality report for torque, replay errors and tire margins. An interrupted or manually copied session requires review. Keep outputs/courses and the original LeRobot root separate.
@@ -49,10 +49,10 @@ Preparation computes geometry only. The initial projected clearance, maximum kin
 
 The generator reconstructs the frozen evaluation plan and prior unseen layouts, checks recorded hashes, compares full lane geometry and independent width-free centerline hashes, and compares each configuration without its name or level. Training layouts are unique and exclude the original seven. The longer straight presets use a gentle turn or late turn to avoid sharing a complete center path with evaluation. This still allows similar local road segments. Freeze a new test family before claiming transfer to new geometry. Never use pilot frames or trajectories in training.
 
-If Monday shows a weakness, change pending rows in v2_plan.csv, keep attempted IDs intact, then rebuild and review the count and hash changes. The ordered CSV is the queue. More examples of a weak skill can replace unstarted slots. Move rows earlier for priority. New configurations must still pass checks. Keep the evaluation bank unchanged.
+If Monday shows a weakness, change pending rows in docs/v2_plan.csv, keep attempted IDs intact, then rebuild and review the count and hash changes. The ordered CSV is the queue. More examples of a weak skill can replace unstarted slots. Move rows earlier for priority. New configurations must still pass checks. Keep the evaluation bank unchanged.
 
 ```bash
-.venv/bin/python curriculum.py --prepare
+.venv/bin/python src/curriculum.py --prepare
 .venv/bin/python -m unittest tests.test_curriculum tests.test_v2
 ```
 

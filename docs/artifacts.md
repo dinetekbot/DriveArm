@@ -19,7 +19,7 @@ Sizes are exact bytes in the reference workspace. For one file the digest is its
 | Pretrained SmolVLA weights | 1 | 906,712,520 | `7cd549ac2351fb069c0ddb3c34ad2d09cfc92b56a15dccdfc2e41467aaca01eb` |
 | Private V2 archive | 1 | 1,100,136,462 | `fcb05c518a5e4bcce4fd2c10ec3623aa55d6229064be4e7e845965564491f32c` |
 
-The pretrained weight digest is the pin in [fetch_smolvla.py](../fetch_smolvla.py). Archive size and digest come from the original verified upload. The archive is excluded from Git. Partial downloads are unusable. The [step-7500 manifest](v2-verified-007500.json) records hashes of native weights, processors, configuration and recovery state. Its size field covers the complete snapshot, not the compressed deployment. The model tensor digest starts with `213b4c44`. Never substitute base weights for the trained policy.
+The pretrained weight digest is the pin in [src/fetch_smolvla.py](../src/fetch_smolvla.py). Archive size and digest come from the original verified upload. The archive is excluded from Git. Partial downloads are unusable. The [step-7500 manifest](v2-verified-007500.json) records hashes of native weights, processors, configuration and recovery state. Its size field covers the complete snapshot, not the compressed deployment. The model tensor digest starts with `213b4c44`. Never substitute base weights for the trained policy.
 
 ## Distribution and attribution
 

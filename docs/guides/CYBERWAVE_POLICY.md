@@ -11,20 +11,20 @@ The existing [monitoring demonstration](CYBERWAVE_INTEGRATION.md) remains usable
 - All seven original pretrained_model hashes matched the frozen step-7500 manifest, including model.safetensors SHA-256 `213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e`. No weights changed. Both normalization tensor files were independently reproduced byte-for-byte from 80 float32 entries in the 84-episode, 16,444-frame training statistics. Their SHA-256 is `f3d65df4c36614304d036296a077bab0b8014349cc63760364e2f8ee35d493d1`.
 - LeRobot 0.4.4 SmolVLA, FP32, no AMP or PEFT. Input is one RGB road image, 320 × 200, mapped from observation.images.road to observation.images.camera1. The preprocessor batches, adds the SmolVLA newline, tokenizes the task up to 48 tokens, moves to device and applies mean/std to state. Visual normalization is identity after conversion to [0,1]. The exact task is “Steer the vehicle along the road.”
 - Observation state and absolute actions both use six radians ordered _1, _2, _3, _4, _5, _6. No ALOHA conversion, delta targets, extra gripper field or dimensional truncation. The action postprocessor undoes normalization once. The model predicts 50 × 6. Apply row zero and request fresh observations after 50 physics steps of 2 ms each. The public base catalog's 32/32 and OpenARM's 24/8 dimensions are both unsuitable.
-- Private release held under outputs/cw-policy on the original workstation. cw_release.py replaces two local model and tokenizer references with the SmolVLM2-500M-Video-Instruct repository ID and clears pretrained_path on a copy. The original nested text configuration overrides bfloat16 to float32. cw_parity.py uses the existing local FP32 tokenizer/config for both loads, so remote backbone resolution, precision and worker preprocessing remain unproven.
+- Private release held under outputs/cw-policy on the original workstation. src/cw_release.py replaces two local model and tokenizer references with the SmolVLM2-500M-Video-Instruct repository ID and clears pretrained_path on a copy. The original nested text configuration overrides bfloat16 to float32. src/cw_parity.py uses the existing local FP32 tokenizer/config for both loads, so remote backbone resolution, precision and worker preprocessing remain unproven.
 - Original and staged copies produced identical 5 × 50 × 6 predictions on real development frames 0, 36, 72, 108, 144. Both matched the archived first actions exactly. We seeded CUDA with 21 and advanced unused noise draws. Original call durations in milliseconds were 373.22, 108.19, 110.03, 109.72, 110.90. Staged durations were 117.95, 111.41, 111.25, 113.13, 111.79. These include preprocessing and action decoding on the workstation. This small sample already exceeds the 100 ms real-time budget. Keep physics paused. Peak sampled GPU temperature was 44.12 °C with at least 45,300 MiB free.
 - The local actuator test passed 145 archived first actions through simulated SDK responses, then through the existing teaching.run active branch. The 14.5 s control trace matched the archived progress, lateral position, wheel angle and time within 1e-7. Maximum absolute joint deviation was 1.30e-14 rad or less. Teaching torque was zero. Clearance at each control boundary stayed positive. This is a replay test, not a new policy rollout or continuous footprint audit.
 - No cloud inference or command latency has been measured. The previous monitoring round trip is a different path. The execution client times submission through result, including queue and polling. Separate network from worker inference only with confirmed worker timestamps.
 
 ## Private archive and recovery
 
-cw_archive.py packages eight root files in metadata-first order. They are config.json, policy_preprocessor.json, policy_postprocessor.json, their two processor tensor files, drivearm.json, README.md and model.safetensors. No train_config, optimizer, recordings, workstation paths or credentials are included. Upload occurred directly from the workstation via a signed storage PUT. The SDK key stayed on Fedora. The attachment is 1,100,136,462 bytes with SHA-256 `fcb05c518a5e4bcce4fd2c10ec3623aa55d6229064be4e7e845965564491f32c`. Storage was about 28 GiB after staging, plus 1.03 GiB for the archive. The partition had 193 GiB available before staging.
+src/cw_archive.py packages eight root files in metadata-first order. They are config.json, policy_preprocessor.json, policy_postprocessor.json, their two processor tensor files, drivearm.json, README.md and model.safetensors. No train_config, optimizer, recordings, workstation paths or credentials are included. Upload occurred directly from the workstation via a signed storage PUT. The SDK key stayed on Fedora. The attachment is 1,100,136,462 bytes with SHA-256 `fcb05c518a5e4bcce4fd2c10ec3623aa55d6229064be4e7e845965564491f32c`. Storage was about 28 GiB after staging, plus 1.03 GiB for the archive. The partition had 193 GiB available before staging.
 
 Keep the ignored local files outputs/cw-policy/archive.json and private-import.json. The latter identifies the completed attachment. Never paste a signed URL or credentials into a ticket. Only after Cyberwave enables the missing access, resume from the project root.
 
 ```bash
-OPENBLAS_NUM_THREADS=1 .venv/bin/python cw_import.py --private-import
-OPENBLAS_NUM_THREADS=1 .venv/bin/python cw_binding.py
+OPENBLAS_NUM_THREADS=1 .venv/bin/python src/cw_import.py --private-import
+OPENBLAS_NUM_THREADS=1 .venv/bin/python src/cw_binding.py
 ```
 
 At the current journal stage no SSH connection or new upload is needed. The importer checks for a duplicate, validates attachment ownership, size and hash, requests visibility private, reads back the entry and checks the weights digest. Do not repeat a denied request without changed access. If the entry exists independently, reconcile it before continuing.
@@ -38,7 +38,7 @@ The [official playground](https://docs.cyberwave.com/feature-reference/ml-models
 3. After approval for credits and contract verification, run one diagnostic. Set MODEL and BINDING to the reviewed UUIDs and LIMIT to an approved positive credit threshold. The stop checks compare reported balances between requests. Delayed billing and already submitted jobs can exceed that threshold. This is not a provider-side spending cap.
 
 ```bash
-OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl .venv/bin/python cw_execution.py \
+OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl .venv/bin/python src/cw_execution.py \
   --model "$MODEL" --binding "$BINDING" --credit-stop "$LIMIT" \
   --authorize-inference --single-probe
 ```
@@ -50,7 +50,7 @@ OPENBLAS_NUM_THREADS=1 MUJOCO_GL=egl .venv/bin/python cw_execution.py \
 ## Tests and support request
 
 ```bash
-OPENBLAS_NUM_THREADS=1 outputs/learning-env/bin/python cw_release.py
+OPENBLAS_NUM_THREADS=1 outputs/learning-env/bin/python src/cw_release.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .venv/bin/python -m unittest tests.test_cw_execution tests.test_cw_integration
 ```
 

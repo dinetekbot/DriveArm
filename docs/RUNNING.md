@@ -47,14 +47,14 @@ For simulation place the exact [reference ZIP](artifacts.md) at `outputs/cw7.zip
 
 The setup and launch overrides are independent. Use `export DRIVEARM_DEVICE=cuda` to require CUDA for both. Re-run setup when switching a CPU-only installation to CUDA. The default uses a CUDA kernel test, warns before falling back to CPU and propagates model loading, memory and inference errors. If a GPU fails mid-run, the run stops.
 
-Setup queries [NVIDIA's driver API](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__VERSION.html) for the supported CUDA version and [compute capability](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__TYPES.html). The conservative selection rule uses cu126 for compute 7.5 through 9.0 with driver API 12.6 or higher, and cu128 for compute 10.0 or 12.0 with driver API 12.8 or higher. Other combinations default to CPU. This is a candidate selection rule, not a hardware certification or an exhaustive list of NVIDIA compatibility modes. The first visible GPU determines the wheel. Install the NVIDIA driver on the host. The [PyTorch 2.9.1 and torchvision 0.24.1 wheels](https://pytorch.org/get-started/previous-versions/) include or resolve their runtime dependencies. No local Toolkit compiler is used. [uv](https://docs.astral.sh/uv/guides/integration/pytorch/) installs the selected wheel pair with the shared [pinned learning stack](../requirements-colab.txt) and MuJoCo 4.1.0.
+Setup queries [NVIDIA's driver API](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__VERSION.html) for the supported CUDA version and [compute capability](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__TYPES.html). The conservative selection rule uses cu126 for compute 7.5 through 9.0 with driver API 12.6 or higher, and cu128 for compute 10.0 or 12.0 with driver API 12.8 or higher. Other combinations default to CPU. This is a candidate selection rule, not a hardware certification or an exhaustive list of NVIDIA compatibility modes. The first visible GPU determines the wheel. Install the NVIDIA driver on the host. The [PyTorch 2.9.1 and torchvision 0.24.1 wheels](https://pytorch.org/get-started/previous-versions/) include or resolve their runtime dependencies. No local Toolkit compiler is used. [uv](https://docs.astral.sh/uv/guides/integration/pytorch/) installs the selected wheel pair with the shared [pinned learning stack](../requirements/requirements-colab.txt) and MuJoCo 4.1.0.
 
 **Measured memory evidence**
 
 - The frozen safetensors data contains 1,716.79 MiB of FP32 tensor payload. GPU execution also needs temporary buffers, the CUDA context, allocator reserves and potentially graphics memory.
 - The original A6000 logs sampled free VRAM 527 times during dev-7500 (44,937–47,279 MiB) and 156 times during final-7500 (44,830–47,271 MiB). The within-run differences were 2,342 and 2,441 MiB. These are whole-device fluctuations. They include other processes, may miss short peaks and cannot establish the model's minimum VRAM. The training allocation and workstation quiet-window limits are unrelated to the inference minimum.
 - **Planning estimate** — Try a GPU with at least 6 GiB **free** for the first test to leave room beyond the weights and observed fluctuations. This is an unvalidated starting point. There is no enforced VRAM threshold and no evidence that an A6000 is required. Smaller cards may work.
-- On a clean, authorized GPU machine with approved public URLs, run `./verify-demo.sh --device cuda`. Save the doctor output and smoke test's PyTorch peak allocated and reserved MiB. Those counters cover load and one step, excluding non-PyTorch allocations. Sample total device use separately during a full circuit with `nvidia-smi --query-gpu=timestamp,name,memory.used,memory.free --format=csv -l 1`. Capture an idle baseline and use the same GPU throughout. Document the card, driver, wheel, free VRAM, peak, latency and actual outcome before claiming support.
+- On a clean, authorized GPU machine with approved public URLs, run `./scripts/verify-demo.sh --device cuda`. Save the doctor output and smoke test's PyTorch peak allocated and reserved MiB. Those counters cover load and one step, excluding non-PyTorch allocations. Sample total device use separately during a full circuit with `nvidia-smi --query-gpu=timestamp,name,memory.used,memory.free --format=csv -l 1`. Capture an idle baseline and use the same GPU throughout. Document the card, driver, wheel, free VRAM, peak, latency and actual outcome before claiming support.
 
 The controller uses the original FP32 checkpoint, highest float32 matmul precision, cuDNN TF32 disabled, seed 21 after loading, original camera and positions, one action from each 50-step chunk, and paused physics. Preprocessing and normalization follow the model device. Postprocessing unnormalizes on that device and returns CPU motor targets for MuJoCo. No training is performed.
 
@@ -64,22 +64,21 @@ Open [V2 weave](readme/weave.gif), [human teaching](readme/teaching.gif) and [la
 
 ## 2. Local simulation and human teaching
 
-A CPU is sufficient. The original laptop had 16 GB RAM. The headless falling-ball test requires no scene. The other commands require the matching Cyberwave export, with root `mujoco_scene.xml` and `assets/*.stl`.
+A CPU is sufficient. The original laptop had 16 GB RAM. These commands require the matching Cyberwave export, with root `mujoco_scene.xml` and `assets/*.stl`.
 
 ```bash
 python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python falling_ball.py
 # Supply the authorized ZIP separately at outputs/cw7.zip
-.venv/bin/python export_arm.py outputs/cw7.zip
-.venv/bin/python vehicle.py
+.venv/bin/python src/export_arm.py outputs/cw7.zip
+.venv/bin/python src/vehicle.py
 .venv/bin/python -m unittest tests.test_vehicle.RoadsterTests.test_structure
-.venv/bin/python vehicle.py --viewer --scenario left --camera cockpit
+.venv/bin/python src/vehicle.py --viewer --scenario left --camera cockpit
 ```
 
-Expect 19 degrees of freedom and 10 actuators in the basic vehicle. The viewer is scripted. The importer reuses an existing XML, so check the scene in a fresh directory when changing assets. The optional SDK export requires your own matching environment and permission. Use section 4 setup, then run `.venv/bin/python export_arm.py` without a ZIP.
+Expect 19 degrees of freedom and 10 actuators in the basic vehicle. The viewer is scripted. The importer reuses an existing XML, so check the scene in a fresh directory when changing assets. The optional SDK export requires your own matching environment and permission. Use section 4 setup, then run `.venv/bin/python src/export_arm.py` without a ZIP.
 
-For human teaching use the installation block in [FINGER](guides/FINGER.md), including its pinned Hand Landmarker download and checksum. A webcam, desktop OpenGL, EGL and PortAudio are needed. Run `MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --record`. Point up, press C then Space, tilt and press Q to save. Use the printed episode path with `outputs/finger/venv/bin/python drive.py --replay "$episode"` after setting `episode`. See [courses](guides/COURSES.md) for admission checks. Headless OpenCV cannot display the webcam window. If no device appears, check the privacy switch and OS camera permissions. Stop on thermal warnings.
+For human teaching use the installation block in [FINGER](guides/FINGER.md), including its pinned Hand Landmarker download and checksum. A webcam, desktop OpenGL, EGL and PortAudio are needed. Run `MUJOCO_GL=egl outputs/finger/venv/bin/python src/drive.py --record`. Point up, press C then Space, tilt and press Q to save. Use the printed episode path with `outputs/finger/venv/bin/python src/drive.py --replay "$episode"` after setting `episode`. See [courses](guides/COURSES.md) for admission checks. Headless OpenCV cannot display the webcam window. If no device appears, check the privacy switch and OS camera permissions. Stop on thermal warnings.
 
 ## 3. Run the frozen policy, conditional on access
 
@@ -89,19 +88,19 @@ Install [uv](https://docs.astral.sh/uv/), Python 3.11, FFmpeg and EGL. Prepare t
 
 ```bash
 uv venv --python 3.11 outputs/learning-env
-uv pip install --python outputs/learning-env/bin/python --torch-backend cpu -r requirements-learning.txt
+uv pip install --python outputs/learning-env/bin/python --torch-backend cpu -r requirements/requirements-learning.txt
 source outputs/learning-env/bin/activate
 mkdir -p outputs/v2-logs
 cp -n docs/v2-verified-007500.json outputs/v2-logs/
-python - <<'PY'
+PYTHONPATH=src python - <<'PY'
 from fetch_smolvla import fetch, VLM, BACKBONE
 from cw_recover import TOKEN_FILES
 for name in TOKEN_FILES:
     fetch(VLM, BACKBONE, name)
 PY
-python cw_recover.py restore
-python cw_recover.py verify
-MUJOCO_GL=egl python drive_policy.py outputs/cw-policy/backup/policy --road straight --seed 0 --ticks 1 --threads 1
+python src/cw_recover.py restore
+python src/cw_recover.py verify
+MUJOCO_GL=egl python src/drive_policy.py outputs/cw-policy/backup/policy --road straight --seed 0 --ticks 1 --threads 1
 ```
 
 Restore verifies the tarball and tensor hashes and prepares the FP32 tokenizer configuration. Keep the safety guard. A single tick checks the interface only. The default report is `outputs/policy-trace.json`. The native GPU benchmark needs separate files described below.
@@ -111,86 +110,27 @@ Restore verifies the tarball and tensor hashes and prepares the FP32 tokenizer c
 Use only an idle, authorized SO-101 simulation twin with joints `_1` through `_6`, no assigned controller and the `color_camera` sensor. The IDs for the environment, workspace, asset and twin must agree. Copy [the template](drivearm.env.example) once, fill in your UUIDs, then supply your own key privately. Never commit a populated template.
 
 ```bash
-.venv/bin/python -m pip install -r requirements-cyberwave.txt
+.venv/bin/python -m pip install -r requirements/requirements-cyberwave.txt
 cp -n docs/drivearm.env.example .env.drivearm
 # Edit .env.drivearm before proceeding. In Bash, enter the key at the hidden prompt.
 read -rs -p 'Cyberwave key: ' CYBERWAVE_API_KEY
 export CYBERWAVE_API_KEY
-.venv/bin/python cw_link.py
-.venv/bin/python cw_sensor.py
+.venv/bin/python src/cw_link.py
+.venv/bin/python src/cw_sensor.py
 ```
 
-Stop on any identity, sensor, permission or competing-controller error. Do not enable hosted physics. After section 2 setup, `bash cw_demo.sh teach` sends simulated road RGB and measured joints to your workspace and opens the independent receiver. Only run it with permission to transmit those data. Alternatively, `bash cw_demo.sh replay` needs the private `outputs/cw-integration/control.ndjson` and GUI environment. It is different from section 1. Unset the key afterward with `unset CYBERWAVE_API_KEY`. [Transport results and remote setup](guides/CYBERWAVE_INTEGRATION.md) cover the original workspace. Studio camera display remains unconfirmed.
+Stop on any identity, sensor, permission or competing-controller error. Do not enable hosted physics. After section 2 setup, `bash scripts/cw_demo.sh teach` sends simulated road RGB and measured joints to your workspace and opens the independent receiver. Only run it with permission to transmit those data. Alternatively, `bash scripts/cw_demo.sh replay` needs the private `outputs/cw-integration/control.ndjson` and GUI environment. It is different from section 1. Unset the key afterward with `unset CYBERWAVE_API_KEY`. [Transport results and remote setup](guides/CYBERWAVE_INTEGRATION.md) cover the original workspace. Studio camera display remains unconfirmed.
 
 ## 5. Hosted execution remains blocked
 
 The private upload was verified, but registration returned HTTP 403. There is no registered model, controller binding or demonstrated hosted inference. Local adapter tests use mocks or archived samples. See [the exact handoff and safeguards](guides/CYBERWAVE_POLICY.md). A reviewer cannot use the original workspace's attachment or journal. Do not upload another checkpoint or launch a workload as a setup check.
 
-## 6. Rebuild data, train or evaluate
+## 6. Training and evaluation
 
-The following are historical reproduction instructions, not a runnable public dataset. Use the CPU learning environment from section 3 for data preparation. For a new small dataset follow [courses](guides/COURSES.md) and [LeRobot export](guides/LEARNING.md). For the original 84-drive release, restore the [allowlisted inputs and sidecars](artifacts.md) to their exact relative paths under `outputs/`. The V1 manifest is `lerobot/right-v2-01/manifest.json`, the reserved layouts use `stress/plan.json` and `autonomy/trials.csv`. The V2 curriculum and progress filenames are `v2-curriculum.json` and `v2-progress.json`. Run in a fresh tree with the scene prepared.
-
-```bash
-python consolidate.py
-python export84.py
-python export84.py --verify-only
-```
-
-For an existing combined release use only the verification step with its source inputs. Read the [dataset audit](guides/COMBINED84.md) and [final training protocol](guides/V2_EXPERIMENT.md). The [V1 notebook process](guides/TRAINING.md) is separate.
-
-### Original V2 GPU layout
-
-Use a dedicated clean Linux GPU copy with CUDA 12.6-compatible drivers, EGL, FFmpeg, Bash, flock, nvidia-smi and sufficient storage. The historical guards require over 30,000 MiB free VRAM before training and enforce a 39 GiB project cutoff. Budget separately for source data and backups. Do not disable the guards. Place the validated release at `combined84/outputs/lerobot/combined-84`, the two locks at root as `v1-benchmark-lock.json` and `v2-final-lock.json`, and prepare the scene. Set `CUDA_VISIBLE_DEVICES` to the assigned single GPU. Use a fresh .venv here, separate from the SDK environment.
-
-```bash
-uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python --torch-backend cu126 -r requirements-colab.txt torch==2.9.1+cu126 torchvision==0.24.1+cu126 mujoco==4.1.0
-mkdir -p logs tmp v2src
-cp v2_train.py v2_eval.py v2_score.py v2src/
-.venv/bin/python fetch_smolvla.py
-.venv/bin/python - <<'PY'
-from pathlib import Path
-from cw_recover import TOKEN_FILES, tokenizer_bytes
-out = Path("outputs/smolvlm-fp32")
-out.mkdir()
-for name in TOKEN_FILES:
-    (out/name).write_bytes(tokenizer_bytes(name))
-PY
-```
-
-Only on an authorized compute host, `bash v2stage.sh new` trains the first segment and `bash v2stage.sh resume` continues from verified state. Each command can run for thousands of steps. Preserve logs and optimizer checkpoints. The sampler draws one start per episode per round, seed 21, batch four, FP32. A fresh training run is not guaranteed to reproduce the original digest.
-
-For **evaluation only**, skip training. Supply the original native `outputs/v2-run/checkpoints/007500/pretrained_model` including train config and processors, copy the [manifest](v2-verified-007500.json) into `logs/` and restore `outputs/v2-selection.json`. The portable archive alone cannot satisfy native checkpoint checks. Use an empty results directory. The evaluator reuses existing trial files.
-
-```bash
-bash v2stage.sh dev-7500
-.venv/bin/python v2_score.py dev-7500
-# Historical replication only, never use these cases for model selection
-bash v2stage.sh final-7500
-.venv/bin/python v2_score.py final-7500
-```
-
-Individual case files go under `outputs/v2-results/`. Comparing other milestones requires their own verified native snapshots. Read [the historical results](guides/V2_RESULTS.md) without running inference. Future model selection needs a new independent suite.
-
-## Submission rehearsal, December 27
-
-A local Git snapshot included the pending source and documentation changes. A separate clone with an empty home, no credentials, no package caches and system Python 3.11 passed offline setup, replay selection, the three maps, menu selection and missing-input checks. FFmpeg decoded the weave. This headless check did not exercise the desktop browser. The proposed public GitHub URL returned 404 anonymously. Verify the published commit and executable bits before submitting.
-
-The existing development environment rendered all three static views with EGL and passed 22 checks with the following command.
-
-```bash
-OPENBLAS_NUM_THREADS=1 .venv/bin/python -m unittest tests.test_cw_loop tests.test_cw_integration tests.test_circuits tests.test_vehicle.RoadsterTests.test_structure tests.test_cw_recover tests.test_release_assets
-```
-
-The SDK serialization check used the installed 0.7.6 implementation with mocked transport. No credentials were used. Public hand detector and tokenizer downloads matched the repository hashes. Local Markdown paths and anchors resolved. Automated requests for the uv and MuJoCo documentation returned 403. Historical issue numbers are retained as text.
-
-Still open are optional package resolution from scratch, webcam capture, a live broker echo, Studio display, actual lap results and redistribution clearance. The launcher does not publish anything. Public media and source still need owner review.
-
-
-The complete private archive was recovered and matched its SHA-256. A local run of `./setup.sh` reused the existing isolated CPU and webcam environments with package downloads disabled. All three camera composites rendered. On Easy the frozen model produced one action and the arm applied it for 0.1 simulated seconds. No lap score was recorded. A clean checkout without the private files stopped at the public URL check, as expected while distribution is pending.
+Use the [portable training guide](guides/TRAINING.md) for your own LeRobot dataset. The [V2 results](guides/V2_RESULTS.md) describe the original selection and held-out evaluation. Historical workstation commands and scripts are available in the [experiment snapshot](https://github.com/dinetekbot/DriveArm/tree/3ddc38b).
 
 ### Public release check
 
 After rights review and owner approval, add permanent public HTTPS links keyed by `cw7.zip` and `drivearm-v2-7500.tar.gz` in docs/release-urls.json. Use immutable, byte-preserving downloads with HTTP Range support. Never commit signed URLs. Recheck the pins against the authorized originals.
 
-Run `./verify-demo.sh` from a clean clone in a fresh Linux account with no credentials or package caches. An empty release configuration must fail the test. A pass covers offline media, both real downloads, automatic device setup, the three static scenes and a single predicted action on Easy. Rehearse the exact jury command `./demo.sh easy` afterward and inspect the resulting video and JSON. Record runtime and failures. Do not infer a completed circuit from the short check.
+Run `./scripts/verify-demo.sh` from a clean clone in a fresh Linux account with no credentials or package caches. An empty release configuration must fail the test. A pass covers offline media, both real downloads, automatic device setup, the three static scenes and a single predicted action on Easy. Rehearse the exact jury command `./demo.sh easy` afterward and inspect the resulting video and JSON. Record runtime and failures. Do not infer a completed circuit from the short check.

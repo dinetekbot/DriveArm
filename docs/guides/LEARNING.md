@@ -17,14 +17,14 @@ its own dependencies.
 ```bash
 uv venv --python /usr/bin/python3 outputs/learning-env
 source outputs/learning-env/bin/activate
-UV_HTTP_TIMEOUT=600 uv pip install --torch-backend cpu -r requirements-learning.txt
+UV_HTTP_TIMEOUT=600 uv pip install --torch-backend cpu -r requirements/requirements-learning.txt
 uv pip check
 export HF_HUB_OFFLINE=1 HF_HOME=$PWD/outputs/hf-cache
-python human_dataset.py
+python src/human_dataset.py
 python -m unittest -v tests.test_human_dataset
-python fetch_smolvla.py
-python benchmark_smolvla.py --threads 4 --count 10
-python benchmark_smolvla.py --threads 8 --count 10
+python src/fetch_smolvla.py
+python src/benchmark_smolvla.py --threads 4 --count 10
+python src/benchmark_smolvla.py --threads 8 --count 10
 ```
 
 Only installation and the explicit public checkpoint fetch need internet.
@@ -39,7 +39,7 @@ an existing copy. For a fresh export choose an unused directory. To inspect
 the alternative labels separately run
 
 ```bash
-python human_dataset.py --labels direct --output outputs/lerobot/human15-direct
+python src/human_dataset.py --labels direct --output outputs/lerobot/human15-direct
 ```
 
 Never concatenate or split the two representations as independent drives.
@@ -133,7 +133,7 @@ loss. The 13 driving, teaching and vehicle regression tests run separately.
 
 ```bash
 outputs/finger/venv/bin/python -m unittest tests.test_drive tests.test_teaching tests.test_vehicle
-MUJOCO_GL=egl outputs/finger/venv/bin/python drive.py --speed 0.55 --record
+MUJOCO_GL=egl outputs/finger/venv/bin/python src/drive.py --speed 0.55 --record
 ```
 
 Speed is configurable for new drives up to 0.60 m/s. It defaults to

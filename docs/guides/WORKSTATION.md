@@ -1,5 +1,7 @@
 # Private Linux GPU workstation
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 This runbook assumes an owner-approved, persistent, private ~/drivearm21
 directory on a standalone Linux machine. Use the actual approved location.
 Keep the owner’s resource limits. Never override scheduler allocation or
@@ -38,9 +40,9 @@ directory and stop on any error. Never sync the whole repository.
 
 ```bash
 ssh -o StrictHostKeyChecking=yes -a "$TARGET" 'umask 077 && mkdir ~/drivearm21' &&
-rsync -rt -e 'ssh -a -o StrictHostKeyChecking=yes' workstation.py workstation-session.sh requirements-colab.txt \
-  train_colab.py recovery.py drivearm_policy.py policy_data.py benchmark_smolvla.py \
-  fetch_smolvla.py outputs/DriveArm-Dataset.zip "$TARGET:drivearm21/"
+rsync -rt -e 'ssh -a -o StrictHostKeyChecking=yes' src/workstation.py workstation-session.sh requirements/requirements-colab.txt \
+  src/train_colab.py src/recovery.py src/drivearm_policy.py src/policy_data.py src/benchmark_smolvla.py \
+  src/fetch_smolvla.py outputs/DriveArm-Dataset.zip "$TARGET:drivearm21/"
 ```
 
 For approved recovery, copy a trusted full resume-*.zip into the private
@@ -57,7 +59,7 @@ Do not install system packages.
 cd ~/drivearm21
 umask 077
 uv venv --no-python-downloads --python 3.11 .venv
-uv pip install --python .venv/bin/python --torch-backend cu126 -r requirements-colab.txt \
+uv pip install --python .venv/bin/python --torch-backend cu126 -r requirements/requirements-colab.txt \
   torch==2.9.1+cu126 torchvision==0.24.1+cu126
 uv pip check --python .venv/bin/python
 ```
@@ -71,10 +73,10 @@ CUDA. Smoke performs a disposable optimizer update and requires training
 permission too. Check peak memory and remaining reservation before continuing.
 
 ```bash
-.venv/bin/python workstation.py prepare --gpu "$GPU"
-.venv/bin/python workstation.py smoke --gpu "$GPU"
-.venv/bin/python workstation.py resume --gpu "$GPU"
-.venv/bin/python workstation.py export --gpu "$GPU"
+.venv/bin/python src/workstation.py prepare --gpu "$GPU"
+.venv/bin/python src/workstation.py smoke --gpu "$GPU"
+.venv/bin/python src/workstation.py resume --gpu "$GPU"
+.venv/bin/python src/workstation.py export --gpu "$GPU"
 ```
 
 Use new in place of resume only with explicit approval to start from zero.

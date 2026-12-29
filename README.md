@@ -98,3 +98,7 @@ I used Cyberwave’s SO-101 export and ran the physics in MuJoCo. Across four mo
 - [How can you create your own driving circuit?](docs/CIRCUITS.md)
 - [How can you reproduce the experiment?](docs/RUNNING.md)
 - [What comes next for DriveArm?](docs/STORY.md#what-id-try-next)
+
+## Contributing
+
+The two entry points are `setup.sh` and `demo.sh`. See the [source guide](src/README.md) for the control loop, tests and repository layout.

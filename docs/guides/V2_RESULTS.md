@@ -1,5 +1,7 @@
 # DriveArm V2 closed-loop results
 
+> Historical commands for retired experiments use [the original checkout](https://github.com/dinetekbot/DriveArm/tree/3ddc38b). For current commands, see the [launcher guide](../RUNNING.md).
+
 **Select step 7,500.** It finished 43 of the 46 development drives without a tire crossing. V1 finished 30. All 30 prior successes stayed clean. This improvement is specific to the frozen screen. Of the 46 conditions, 37 use one right bend. The other nine include four straight probes with a centerline shared with training. The screen helped determine both the collection curriculum and the winning checkpoint.
 
 The selected native model was stored on the training workstation under `outputs/v2-run/checkpoints/007500/pretrained_model`. Use `drivearm_policy.load` with the existing `outputs/smolvlm-fp32` tokenizer directory. The `last` symlink points to step 10,000 for recovery. The selection record (`outputs/v2-selection.json`) pins the winning weights to SHA-256 `213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e`.
@@ -50,7 +52,7 @@ Mean absolute offset was 14.53 cm with 100% measured footprint compliance. The s
 
 Peak sampled GPU temperature across V2 was 83.28°C, below the 88°C stop, with at least 41,922 MiB free VRAM. Peak PyTorch training allocation was 3.25 GiB. The queue paused on a busy GPU before completing step 7,500 evaluation. A subsequent graphics-aware preflight measured 0% compute and 23% graphics over its window. The evaluation ran sequentially with the existing temperature and free-memory stops. The peak sampled V2 training and evaluation footprint was 36.63 GiB after initial V1 cleanup. The initial pre-cleanup footprint was 39.03 GiB.
 
-After verifying retained files, the [retention script](../../v2_retention.py) kept full 7,500 and 10,000 checkpoints of about 2.42 GiB each and inference weights and processors at 5,000 and 8,750 of about 1.68 GiB each. The other four saves retain metadata only. The retirement log (`outputs/v2-logs/v2-retired.json`) lists the removed files. Final usage was 25.45 GiB with 193 GiB free on the partition. The final V1 policy, recovery files, archived scores, human recordings and datasets remain intact. Training and evaluation have stopped.
+After verifying retained files, the [retention script](https://github.com/dinetekbot/DriveArm/blob/3ddc38b/v2_retention.py) kept full 7,500 and 10,000 checkpoints of about 2.42 GiB each and inference weights and processors at 5,000 and 8,750 of about 1.68 GiB each. The other four saves retain metadata only. The retirement log (`outputs/v2-logs/v2-retired.json`) lists the removed files. Final usage was 25.45 GiB with 193 GiB free on the partition. The final V1 policy, recovery files, archived scores, human recordings and datasets remain intact. Training and evaluation have stopped.
 
 ## Recommended next data
 
@@ -58,4 +60,4 @@ Prioritize a small matched human pilot on fresh training layouts. First check ph
 
 ## Recompute on Fedora
 
-Run `python3 -m unittest tests.test_v2_protocol` and `python3 v2_report.py dev-5000 dev-7500 dev-8750 dev-10000 final-7500`. The local comparison was checked against all four stored scores and the locked digest. No model loading is required. For workstation reproduction use the [protocol](V2_EXPERIMENT.md), including the project root in PYTHONPATH when invoking the scorer, and the [probe](../../v2_probe.sh) and [comparison](../../v2_compare.sh) scripts. The actual selection used `PYTHONPATH="$PWD" python v2src/v2_score.py dev-5000 dev-7500 dev-8750 dev-10000 --select` once, followed by `bash v2stage.sh final-7500`. Do not rerun selection on the closed experiment.
+Run `python3 -m unittest tests.test_v2_protocol` and `python3 v2_report.py dev-5000 dev-7500 dev-8750 dev-10000 final-7500`. The local comparison was checked against all four stored scores and the locked digest. No model loading is required. For workstation reproduction use the [protocol](V2_EXPERIMENT.md), including the project root in PYTHONPATH when invoking the scorer, and the [probe](https://github.com/dinetekbot/DriveArm/blob/3ddc38b/v2_probe.sh) and [comparison](https://github.com/dinetekbot/DriveArm/blob/3ddc38b/v2_compare.sh) scripts. The actual selection used `PYTHONPATH="$PWD" python v2src/v2_score.py dev-5000 dev-7500 dev-8750 dev-10000 --select` once, followed by `bash v2stage.sh final-7500`. Do not rerun selection on the closed experiment.

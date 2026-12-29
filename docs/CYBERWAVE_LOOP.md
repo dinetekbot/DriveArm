@@ -13,8 +13,8 @@ Use a sufficiently cooled host. Follow [SDK setup](RUNNING.md#4-monitor-your-own
 ```bash
 export DRIVEARM_SESSION="$(.venv/bin/python -c 'import secrets;print(secrets.token_hex(32))')"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-.venv/bin/python cw_loop.py worker probe &
-.venv/bin/python cw_loop.py runtime probe
+.venv/bin/python src/cw_loop.py worker probe &
+.venv/bin/python src/cw_loop.py runtime probe
 wait
 unset DRIVEARM_SESSION
 ```
@@ -24,17 +24,17 @@ For reliable startup use two terminals with the same key, wait for the worker to
 For the five-tick recorded transport test, use a new key. The worker needs the checksummed original trace at `outputs/v2-results/dev-7500/control.json`. The runtime also needs that historical trace for validation, the matching `outputs/cw-integration/control.ndjson` and the exported SO-101 scene. These private fixtures are not included. The worker replies from historical actions only in replay mode. The runtime compares the received targets to the trace and never substitutes the expected values.
 
 ```bash
-.venv/bin/python cw_loop.py worker replay --ticks 5
+.venv/bin/python src/cw_loop.py worker replay --ticks 5
 # Second terminal
-.venv/bin/python cw_loop.py runtime replay --ticks 5
+.venv/bin/python src/cw_loop.py runtime replay --ticks 5
 ```
 
 For a three-tick autonomous trial after checking the simulation workspace, install the SDK and camera extra at 0.7.6 in the separate [learning environment](RUNNING.md#3-run-the-frozen-policy-conditional-on-access) and verify dependency compatibility. This combined worker environment is untested. The inference worker needs the complete portable policy. The runtime needs the scene and EGL. Neither process needs the historical trace for policy mode.
 
 ```bash
-outputs/learning-env/bin/python cw_loop.py worker policy --policy outputs/cw-policy/backup/policy --device cpu --ticks 3
+outputs/learning-env/bin/python src/cw_loop.py worker policy --policy outputs/cw-policy/backup/policy --device cpu --ticks 3
 # Second terminal, same fresh session
-MUJOCO_GL=egl .venv/bin/python cw_loop.py runtime policy --ticks 3
+MUJOCO_GL=egl .venv/bin/python src/cw_loop.py runtime policy --ticks 3
 ```
 
 Compare `outputs/cw-loop/<session>.jsonl` to the same prefix of the standalone control trace. Each row records progress, lateral offset, wheel angle, grip gap, teacher torque, clearance and number of compliant physics steps out of 50. Transport estimate is request round-trip minus worker processing, excluding the subsequent controller safety queries. Wall time includes those queries. An unanswered exchange cannot identify which direction dropped a packet. No automatic retry. Run offline protocol tests with `.venv/bin/python -m unittest tests.test_cw_loop`.

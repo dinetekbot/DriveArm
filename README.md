@@ -84,7 +84,21 @@ I chose V2-7500 using those development drives, then tested it on **16 new route
 
 ## Cyberwave integration
 
-I used Cyberwave’s SO-101 export and ran the physics in MuJoCo. Across four monitored runs, a second Cyberwave SDK client received **580/580** joint packets and matched video to **558/580** samples. SmolVLA runs externally. Live delivery of predicted targets to the twin through the [experimental bridge](docs/CYBERWAVE_LOOP.md) still needs verification.
+I imported Cyberwave’s SO-101 into MuJoCo and used the Python SDK to monitor the arm and road camera. Across four runs, a second SDK client received **580/580 joint packets** and matched **558/580 camera frames** to joint measurements.
+
+I originally wanted to train and run SmolVLA on Cyberwave. I could upload the checkpoint, but [model registration returned HTTP 403](docs/guides/CYBERWAVE_POLICY.md). I trained the policy externally and run inference locally. The [experimental command bridge](docs/CYBERWAVE_LOOP.md) is available for further testing. It’s separate from monitoring.
+
+### Watch telemetry during a drive
+
+1. Run `./setup.sh` once. It installs the SDK and creates a private `.env.drivearm` file. Monitoring is off by default.
+2. In that file, enter your Cyberwave API key and the four IDs for your [idle SO-101 simulation twin](docs/RUNNING.md#4-monitor-your-own-simulation-through-cyberwave). Set `DRIVEARM_TELEMETRY=true`.
+3. Start any live drive, for example
+
+```bash
+./demo.sh left
+```
+
+The new launcher opens a second window when the receiver matches simulated road video with joint measurements. Set `DRIVEARM_TELEMETRY=false` for local driving only. The one-command workflow still needs a live account test.
 
 ## Explore the experiment
 

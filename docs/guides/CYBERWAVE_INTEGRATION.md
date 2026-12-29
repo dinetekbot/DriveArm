@@ -4,6 +4,8 @@
 
 Use Cyberwave as a second observer of the actual simulation. MuJoCo owns the physics and V2-7500 runs on the existing GPU workstation. Cyberwave carries the six measured joint states over MQTT and provides WebRTC signaling for the road camera. A separate SDK client receives both streams. The desktop viewer displays the returned video and returned positions. The simulator never reads the return stream.
 
+For a new installation, follow the [one-command monitoring guide](../RUNNING.md#4-monitor-your-own-simulation-through-cyberwave). The commands below document the original experiments.
+
 ## Run on the prepared Fedora installation
 
 Keep DriveArm in Cyberwave idle. Leave Start Simulation, recording, robot controls and workflows off. Run one command at a time from the project root with internet access.

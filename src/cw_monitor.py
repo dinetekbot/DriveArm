@@ -334,7 +334,7 @@ class Receiver:
         )
 
 
-def monitor(source, link, show):
+def monitor(source, link, show, live=False):
     inbox = queue.Queue(maxsize=128)
 
     def read():
@@ -350,7 +350,9 @@ def monitor(source, link, show):
     threading.Thread(target=read, daemon=True).start()
     start = due = time.monotonic()
     done = None
-    while time.monotonic() - start < 210 and len(link.samples) < 1200:
+    # Live inference can be slower than real time. Bound idle time and sample count.
+    last = start
+    while time.monotonic() - (last if live else start) < 210 and len(link.samples) <= 1200:
         link.poll(show)
         if time.monotonic() < due:
             time.sleep(0.015)
@@ -362,7 +364,10 @@ def monitor(source, link, show):
         if x is None or x.get("done"):
             done = x
             break
+        if len(link.samples) >= 1200:
+            break
         link.publish(x)
+        last = time.monotonic()
         due = time.monotonic() + 0.1
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
@@ -433,6 +438,7 @@ def check_history(c, link):
 def main():
     parser = argparse.ArgumentParser()
     origin = parser.add_mutually_exclusive_group()
+    origin.add_argument("--live", action="store_true", help="Observe local DriveArm inference on stdin")
     origin.add_argument("--remote", action="store_true")
     origin.add_argument("--teach", action="store_true")
     origin.add_argument("--file", type=Path, help="Replay a saved simulation feed")
@@ -475,7 +481,7 @@ def main():
             cw.quiet(c)
             print("Starting source", flush=True)
             with source_for(args) as f:
-                done = monitor(f, link, args.show)
+                done = monitor(f, link, args.show, live=args.live)
         finally:
             link.close()
             stats = link.stats()
@@ -487,7 +493,7 @@ def main():
             history=history,
             stats=stats,
             source=done,
-            origin="remote"
+            origin="local-inference" if args.live else "remote"
             if args.remote
             else "teach"
             if args.teach
@@ -509,7 +515,13 @@ def main():
         cw.require(
             not stats["conflict"] and not stats["disconnects"], "Invalid session"
         )
-        if link.samples[1][0]["mode"] == "V2-7500":
+        if args.live:
+            cw.require(done and done.get("sha") == SHA and done.get("frames") == stats["sent"]
+                       and not done.get("truncated") and link.samples[1][0]["mode"] == "V2-7500",
+                       "Incomplete local stream")
+            print(f"Cyberwave received {stats['matched']}/{stats['sent']} joint samples. "
+                  f"Video matched {stats['paired']}/{stats['sent']}. Report: {folder / (link.sid + '.json')}")
+        elif link.samples[1][0]["mode"] == "V2-7500":
             cw.require(
                 done and done["sha"] == SHA and done["frames"] == stats["sent"],
                 "Missing baseline proof",

@@ -1,6 +1,8 @@
 # External worker through Cyberwave MQTT (experimental)
 
-This optional mode leaves standalone driving and the WebRTC monitor unchanged. It needs no hosted simulation or Cyberwave model registration. Use two independent processes. Both authenticate to Cyberwave, each with permission for the same isolated simulation twin. A fresh shared random key authenticates one session. No key, checkpoint or image belongs in Git.
+**Just want to see joint angles and road video?** [Enable monitoring](RUNNING.md#4-monitor-your-own-simulation-through-cyberwave) and run `./demo.sh left`. No worker or session key is needed.
+
+The command bridge below is a separate experiment. Never run both on the same twin at once. It needs no hosted simulation or Cyberwave model registration. Use two independent processes. Both authenticate to Cyberwave, each with permission for the same isolated simulation twin. A fresh shared random key authenticates one session. No key, checkpoint or image belongs in Git.
 
 The runtime sends a single signed MQTT request per step containing lossless road PNG, six measured positions, step and simulation time. The worker decodes the original camera image. Only RGB and positions go to the frozen predictor with its existing instruction. The reply binds six absolute radian targets to the request digest, nonce, worker and step. Both topics are under `cyberwave/twin/<twin>/drivearm/<session>/`. They are application topics, never hardware commands. There is no socket, file or local fallback carrying live data between processes. HMAC authenticates the messages but anyone granted topic read access could see simulated images and joint data. Use a private workspace.
 
@@ -47,7 +49,7 @@ Two independent clients completed a signed broker handshake after an earlier dis
 
 The [historical monitor](guides/CYBERWAVE_INTEGRATION.md) uses WebRTC and joint feedback. In the experimental policy loop the lossless camera request and prediction travel through the SDK broker. After each local step, the runtime uses SDK 0.7.6 `update_joints_state` with `as_targets=False`. It sends six measured angles and separately reports the six predictions applied by MuJoCo as `applied_position_targets`. This is simulation telemetry. No second servo controller is started. An exact session, timestamp, measurement and target echo is required within five seconds. Echoes never supply motor inputs. This checks broker delivery only. It cannot establish Studio rendering or persistent storage.
 
-Use `./setup.sh cyberwave` for the runtime and `./setup.sh worker` for inference. Configure .env.drivearm and the hidden key prompt from [section 4](RUNNING.md#4-monitor-your-own-simulation-through-cyberwave). Use .venv-cyberwave/bin/python in place of .venv/bin/python for the preflight probes above. After verifying access, use a trusted shell with both environments installed. The worker needs sufficient memory and cooling. Wait for Subscribed before pressing Enter.
+Use `./setup.sh cyberwave` for the runtime and `./setup.sh worker` for inference. Configure the key and IDs in `.env.drivearm` using [section 4](RUNNING.md#4-monitor-your-own-simulation-through-cyberwave). Use .venv-cyberwave/bin/python in place of .venv/bin/python for the preflight probes above. After verifying access, use a trusted shell with both environments installed. The worker needs sufficient memory and cooling. Wait for Subscribed before pressing Enter.
 
 ```bash
 export DRIVEARM_SESSION="$(python3.11 -c 'import secrets;print(secrets.token_hex(32))')"

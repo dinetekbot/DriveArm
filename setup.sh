@@ -12,20 +12,25 @@ esac
 command -v python3.11 >/dev/null || die "Install Python 3.11 with venv, then retry."
 command -v sha256sum >/dev/null || die "Install GNU coreutils."
 if [[ $mode == all ]]; then
- echo "1/4  Checking offline replay and maps"
+ if [[ ! -e .env.drivearm ]]; then
+   (umask 077; set -C; cat docs/drivearm.env.example > .env.drivearm)
+ fi
+ echo "1/5  Checking offline replay and maps"
  ./setup.sh replay
- echo "2/4  Preparing the SO-101 scene and frozen model"
+ echo "2/5  Preparing the SO-101 scene and frozen model"
  python3.11 src/release_assets.py fresh --check
  ./setup.sh fresh
- echo "3/4  Preparing webcam driving and recording"
+ echo "3/5  Preparing webcam driving and recording"
  ./setup.sh human
- echo "4/4  Checking cameras and one real V2-7500 prediction on Easy"
+ echo "4/5  Installing Cyberwave monitoring (no account connection)"
+ ./setup.sh cyberwave
+ echo "5/5  Checking cameras and one real V2-7500 prediction on Easy"
  py=.venv-fresh/bin/python
  for level in easy normal hard; do
    "$py" src/challenge.py "circuits/$level.json" --views "outputs/$level-views.jpg"
  done
  "$py" src/challenge.py circuits/easy.json --evaluate outputs/cw-policy/backup/policy --smoke --device "$device"
- echo "Local demos ready. Run ./demo.sh or ./demo.sh easy"
+ echo "Local demos ready. Run ./demo.sh or ./demo.sh left"
  exit 0
 fi
 sha256sum --quiet -c docs/replay.sha256 || die "Restore original media from Git."

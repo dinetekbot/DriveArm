@@ -1,10 +1,8 @@
 """Bounded, simulation-only SDK probe for the existing DriveArm SO-101."""
 
 import logging
-import os
 from datetime import UTC, datetime
 from importlib.metadata import version
-from pathlib import Path
 from cw_config import setting
 
 from cyberwave import Cyberwave
@@ -27,14 +25,7 @@ def require(ok, reason):
 def client():
     require(all((WORKSPACE, ENV, TWIN, ASSET)), "Configure Cyberwave UUIDs as described in README.md")
     require(version("cyberwave") == "0.7.6", "Use validated Cyberwave SDK 0.7.6")
-    if not os.getenv("CYBERWAVE_API_KEY") and Path(".env").is_file():
-        for line in Path(".env").read_text().splitlines():
-            if line.startswith("CYBERWAVE_API_KEY="):
-                os.environ["CYBERWAVE_API_KEY"] = (
-                    line.partition("=")[2].strip().strip("'\"")
-                )
-                break
-    key = os.getenv("CYBERWAVE_API_KEY")
+    key = setting("CYBERWAVE_API_KEY")
     require(key, "Missing CYBERWAVE_API_KEY")
     c = Cyberwave(
         api_key=key, mode="simulation", environment_id=ENV, workspace_id=WORKSPACE

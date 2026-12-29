@@ -176,7 +176,7 @@ class LiveView:
             self.worker.wait()
 
 
-def evaluate(r,m,d,top,stack,folder,out,device,smoke=False,viewer=None,clip_seconds=None,guarded=False):
+def evaluate(r,m,d,top,stack,folder,out,device,smoke=False,viewer=None,clip_seconds=None,guarded=False,telemetry=False):
     def camera(h,w):
         return stack.enter_context(mj.Renderer(m,height=h,width=w,max_geom=m.ngeom+100))
     road = camera(200,320)
@@ -207,6 +207,9 @@ def evaluate(r,m,d,top,stack,folder,out,device,smoke=False,viewer=None,clip_seco
     if viewer and viewer.closed():
         return
     policy = load(folder,device)
+    if telemetry:
+        from cw_live import observe
+        publish = stack.enter_context(observe(r.config["name"], bool(viewer)))
     torch.manual_seed(21)  # Same per-drive seed as stress_run.evaluate.
     if viewer:
         (viewer.folder / "live").write_text(device.upper())
@@ -248,6 +251,8 @@ def evaluate(r,m,d,top,stack,folder,out,device,smoke=False,viewer=None,clip_seco
             status = "target-limit"
             break
         # All views captured at the same pre-command instant.
+        if telemetry:
+            publish(rgb, d)
         writer.write(frame)
         i = tick*t.HOLD
         part = t.run(m,arm=action[None,:],data=d,capture_tires=True,max_speed=.75,
@@ -309,9 +314,14 @@ if __name__=="__main__":
     p.add_argument("--device",choices=["auto","cpu","cuda"],default="auto")
     p.add_argument("--smoke",action="store_true",help="Check one live prediction in a temporary directory")
     p.add_argument("--viewer-python",type=Path,help="Python interpreter with desktop OpenCV")
+    p.add_argument("--telemetry",action="store_true",help="Use the configured Cyberwave observer")
     p.add_argument("--guarded",action="store_true",help="Monitor CPU resources between predictions")
     p.add_argument("--clip-seconds",type=int,help="Stop a fresh recording after this many simulated seconds")
     args = p.parse_args()
+    if args.telemetry:
+        from cw_config import telemetry_enabled
+        if not args.evaluate or args.smoke or not telemetry_enabled():
+            p.error("Telemetry requires live evaluation and DRIVEARM_TELEMETRY=true")
     if args.clip_seconds is not None and (args.clip_seconds < 1 or not args.evaluate or args.smoke):
         p.error("--clip-seconds requires a positive duration and --evaluate without --smoke")
     if args.smoke and (not args.evaluate or args.out):
@@ -346,4 +356,4 @@ if __name__=="__main__":
                 check(args.out is not None,"Specify a fresh --out directory")
                 check(args.config.with_suffix(".sha256").read_text().strip()==r.digest,"Unfrozen configuration")
                 args.out.mkdir(parents=True)
-                evaluate(r,m,d,top,stack,args.evaluate,args.out,args.device,args.smoke,viewer,args.clip_seconds,args.guarded)
+                evaluate(r,m,d,top,stack,args.evaluate,args.out,args.device,args.smoke,viewer,args.clip_seconds,args.guarded,args.telemetry)

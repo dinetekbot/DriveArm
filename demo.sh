@@ -94,7 +94,7 @@ case "$mode" in
  ;;
 esac
 if [[ $mode == cyberwave || $mode == worker ]]; then
- [[ -n ${CYBERWAVE_API_KEY:-} && -n ${DRIVEARM_SESSION:-} ]] || die "Configure your simulation session per docs/CYBERWAVE_LOOP.md."
+ [[ -n ${DRIVEARM_SESSION:-} ]] || die "Configure your simulation session per docs/CYBERWAVE_LOOP.md."
 fi
 if [[ ! -x $py ]] || ! grep -qsx ready ".venv-$envname/drivearm-ready"; then
  if [[ $envname != replay ]]; then
@@ -130,12 +130,20 @@ case "$mode" in
    name=$(python3.11 -c 'import json,sys; print(json.load(open(sys.argv[1]))["name"])' "$config")
    echo "Starting live V2-7500 on $name. Physics pauses during inference."
    view=()
+   telemetry=$(python3.11 src/cw_config.py)
+   if [[ $telemetry == on ]]; then
+     if [[ ! -x .venv-cyberwave/bin/python ]] || ! grep -qsx ready .venv-cyberwave/drivearm-ready; then
+       ./setup.sh cyberwave
+     fi
+     echo "Cyberwave monitoring enabled. Sending simulated road video and measured joint states."
+     view+=(--telemetry)
+   fi
    if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} && ${DRIVEARM_HEADLESS:-0} != 1 ]]; then
      if [[ ! -x .venv-human/bin/python ]]; then
        echo "Preparing the desktop viewer..."
        ./setup.sh human
      fi
-     view=(--viewer-python .venv-human/bin/python)
+     view+=(--viewer-python .venv-human/bin/python)
      echo "Live view enabled. Press Q or Esc in the window to stop after the current operation."
    else
      echo "Headless mode. No desktop window will open."

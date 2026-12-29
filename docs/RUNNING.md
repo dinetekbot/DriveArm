@@ -6,7 +6,7 @@ Run commands from the project root. The reference system used Linux x86-64, Pyth
 
 ## Launcher
 
-After publication, clone with `git clone https://github.com/dinetekbot/DriveArm.git` and `cd DriveArm`. Until then use an authorized checkout. Run `./setup.sh` once, then `./demo.sh`. The default setup installs local live inference, replay, circuit previews and webcam recording. It verifies the scene, model and tokenizer, renders three static views and checks one Easy prediction with physics. A completed check covers 0.1 seconds of simulation. It does not score a lap or activate your webcam. The optional account-connected bridge and GPU training have separate setups.
+After publication, clone with `git clone https://github.com/dinetekbot/DriveArm.git` and `cd DriveArm`. Until then use an authorized checkout. Run `./setup.sh` once, then `./demo.sh`. The default setup installs local live inference, replay, circuit previews and webcam recording. It verifies the scene, model and tokenizer, renders three static views and checks one Easy prediction with physics. A completed check covers 0.1 seconds of simulation. It does not score a lap or activate your webcam. Setup installs the Cyberwave SDK without connecting to your account. Only the experimental command worker and GPU training need additional preparation.
 
 Use a single mode below for a smaller install. Direct demo commands still prepare missing environments on first use.
 
@@ -107,19 +107,26 @@ Restore verifies the tarball and tensor hashes and prepares the FP32 tokenizer c
 
 ## 4. Monitor your own simulation through Cyberwave
 
-Use only an idle, authorized SO-101 simulation twin with joints `_1` through `_6`, no assigned controller and the `color_camera` sensor. The IDs for the environment, workspace, asset and twin must agree. Copy [the template](drivearm.env.example) once, fill in your UUIDs, then supply your own key privately. Never commit a populated template.
+Run `./setup.sh` once. It creates `.env.drivearm` in the project root and leaves an existing file untouched. If you previously installed DriveArm, you can copy [the template](drivearm.env.example) to that filename yourself. The launcher prepares a missing SDK environment on first use.
 
-```bash
-.venv/bin/python -m pip install -r requirements/requirements-cyberwave.txt
-cp -n docs/drivearm.env.example .env.drivearm
-# Edit .env.drivearm before proceeding. In Bash, enter the key at the hidden prompt.
-read -rs -p 'Cyberwave key: ' CYBERWAVE_API_KEY
-export CYBERWAVE_API_KEY
-.venv/bin/python src/cw_link.py
-.venv/bin/python src/cw_sensor.py
+Use an idle, authorized SO-101 **simulation** twin. It needs joints `_1` through `_6`, the `color_camera` sensor and no assigned controller. Leave hosted physics, Studio controls, other publishers and workflows off. Your account must have access to the workspace, environment, twin and asset. Use their UUIDs, not their display names.
+
+Edit this file privately. Keep it out of commits and screen recordings. Shell variables override the file.
+
+```dotenv
+DRIVEARM_TELEMETRY=true
+CYBERWAVE_API_KEY=
+CYBERWAVE_WORKSPACE_UUID=
+CYBERWAVE_ENVIRONMENT_UUID=
+CYBERWAVE_TWIN_UUID=
+CYBERWAVE_ASSET_UUID=
 ```
 
-Stop on any identity, sensor, permission or competing-controller error. Do not enable hosted physics. After section 2 setup, `bash scripts/cw_demo.sh teach` sends simulated road RGB and measured joints to your workspace and opens the independent receiver. Only run it with permission to transmit those data. Alternatively, `bash scripts/cw_demo.sh replay` needs the private `outputs/cw-integration/control.ndjson` and GUI environment. It is different from section 1. Unset the key afterward with `unset CYBERWAVE_API_KEY`. [Transport results and remote setup](guides/CYBERWAVE_INTEGRATION.md) cover the original workspace. Studio camera display remains unconfirmed.
+Run `./demo.sh left` or choose **Live inference** in the normal menu. Enabling monitoring sends simulated road images, joint positions, velocities and timing through Cyberwave. It sends no webcam images or motor targets. Recording, training and setup checks never start this observer.
+
+After the SDK handshake, **DriveArm | Cyberwave return** shows paired video and six angles in radians. Headless runs print results without a window. Look for the report in `outputs/cw-integration/`. Compare `matched` (joint packets verified by timestamp and values) and `paired` (video matched to verified joints) with `sent`. Coverage can vary. A local finish alone does not confirm telemetry delivery.
+
+If monitoring fails, check the IDs, key, sensor and idle state before retrying. Local inference can continue independently. The monitor is limited to 1,200 samples and stops after 210 seconds without data. Set `DRIVEARM_TELEMETRY=false` to disable it. [Previous monitoring results](guides/CYBERWAVE_INTEGRATION.md) were collected with the original launcher. The new launcher and Studio motion remain unverified on a live account.
 
 ## 5. Hosted execution remains blocked
 

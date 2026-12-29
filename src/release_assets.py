@@ -55,8 +55,8 @@ class Asset:
 
 ORIGINAL_SCENE = Asset(Path("outputs/cw7.zip"), 6360652,
               "1ea8652bcd24fee2ee5a0db49842c79ec20aabd83ac36980cdc7090d2a6745d3")
-PUBLIC_SCENE = Asset(ORIGINAL_SCENE.path, 5949771,
-                     "ebc1fe8b4ca900d020f5e019615dd4df1c598cfb97bdf7040a30dd3bcd7d8bc2")
+PUBLIC_SCENE = Asset(ORIGINAL_SCENE.path, 5954177,
+                     "8e5b96dfb621d9fe761158aea6568ce27ad69949a596a95e36c86a24bc374b44")
 
 
 def scene_asset():

@@ -6,16 +6,16 @@ Run commands from the project root. The reference system used Linux x86-64, Pyth
 
 ## Launcher
 
-After publication, clone with `git clone https://github.com/dinetekbot/DriveArm.git` and `cd DriveArm`. Until then use an authorized checkout. Run `./setup.sh` once, then `./demo.sh`. The default setup installs local live inference, replay, circuit previews and webcam recording. It verifies the scene, model and tokenizer, renders three static views and checks one Easy prediction with physics. A completed check covers 0.1 seconds of simulation. It does not score a lap or activate your webcam. Setup installs the Cyberwave SDK without connecting to your account. Only the experimental command worker and GPU training need additional preparation.
+Clone with `git clone https://github.com/dinetekbot/DriveArm.git` and `cd DriveArm`. Run `./setup.sh` once, then `./demo.sh`. The default setup installs local live inference, replay, circuit previews and webcam recording. It verifies the scene, model and tokenizer, renders three static views and checks one Easy prediction with physics. A completed check covers 0.1 seconds of simulation. It does not score a lap or activate your webcam. Setup installs the Cyberwave SDK without connecting to your account. Only the experimental command worker and GPU training need additional preparation.
 
 Use a single mode below for a smaller install. Direct demo commands still prepare missing environments on first use.
 
-**For live inference**, install curl, FFmpeg and EGL (setup installs uv in the isolated environment if missing), leave at least 7 GiB free for restore in addition to the dependencies, and supply both authorized files. See [checksums and availability](artifacts.md).
+**For live inference**, install curl, FFmpeg and EGL (setup installs uv in the isolated environment if missing), leave at least 7 GiB free for restore in addition to the dependencies. Setup fetches both files. See [checksums and availability](artifacts.md).
 
 - `outputs/cw7.zip` contains the SO-101 scene.
 - `outputs/cw-policy/backup/drivearm-v2-7500.tar.gz` contains the frozen model.
 
-Distribution is approved. Public links are pending. The [release URL file](release-urls.json) currently has no entries. Once configured, the launcher can download missing files using curl and resume interrupted transfers when you rerun the same command. It checks exact sizes and SHA-256 before installation. No Cyberwave login or private recovery script is used by the public download path.
+Setup downloads both files from [GitHub Releases](release-urls.json) without a login. Rerun the same command to resume interrupted transfers. Setup checks the exact size and SHA-256 of each file before installation.
 
 Without those files, use `./demo.sh replay` or `./demo.sh map easy`. Neither runs inference. CPU lap time is unmeasured. Historical RTX A6000 inference took 109.1 ms per prediction at the median.
 
@@ -69,7 +69,7 @@ A CPU is sufficient. The original laptop had 16 GB RAM. These commands require t
 ```bash
 python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-# Supply the authorized ZIP separately at outputs/cw7.zip
+python3.11 src/release_assets.py preview
 .venv/bin/python src/export_arm.py outputs/cw7.zip
 .venv/bin/python src/vehicle.py
 .venv/bin/python -m unittest tests.test_vehicle.RoadsterTests.test_structure
@@ -82,9 +82,9 @@ For human teaching use the installation block in [FINGER](guides/FINGER.md), inc
 
 ## 3. Run the frozen policy, conditional on access
 
-The portable release is private. No complete archive is supplied here. Do not use a partial file. The following is the expected Linux CPU path after authorized delivery, not a verified clean-clone rollout. Use a machine with cooling headroom. The historical GPU was a 48 GB RTX A6000. Real-time CPU control is not expected.
+The following manual steps target Linux CPU systems. Allow for sustained CPU load and slower than real-time inference.
 
-Install [uv](https://docs.astral.sh/uv/), Python 3.11, FFmpeg and EGL. Prepare the scene as above. Place the intact archive at `outputs/cw-policy/backup/drivearm-v2-7500.tar.gz`. Leave over 7 GiB free for the restore guard. Download only the pinned public tokenizer files for this mode.
+Install [uv](https://docs.astral.sh/uv/), Python 3.11, FFmpeg and EGL. Run `python3.11 src/release_assets.py fresh` to fetch both files. Leave over 7 GiB free for the restore guard. Download only the pinned public tokenizer files for this mode.
 
 ```bash
 uv venv --python 3.11 outputs/learning-env
@@ -138,6 +138,6 @@ Use the [portable training guide](guides/TRAINING.md) for your own LeRobot datas
 
 ### Public release check
 
-After rights review and owner approval, add permanent public HTTPS links keyed by `cw7.zip` and `drivearm-v2-7500.tar.gz` in docs/release-urls.json. Use immutable, byte-preserving downloads with HTTP Range support. Never commit signed URLs. Recheck the pins against the authorized originals.
+Keep [release links](release-urls.json) pinned to versioned GitHub assets. Check sizes and SHA-256 against [the inventory](artifacts.md) before changing them.
 
 Run `./scripts/verify-demo.sh` from a clean clone in a fresh Linux account with no credentials or package caches. An empty release configuration must fail the test. A pass covers offline media, both real downloads, automatic device setup, the three static scenes and a single predicted action on Easy. Rehearse the exact jury command `./demo.sh easy` afterward and inspect the resulting video and JSON. Record runtime and failures. Do not infer a completed circuit from the short check.

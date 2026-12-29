@@ -17,7 +17,7 @@ SmolVLA sees one road image and six joint angles. It tells the six arm motors wh
 ### 1. Install and launch
 
 > [!CAUTION]
-> **Public installation is pending.** Live driving requires the [scene and checkpoint](docs/RUNNING.md#launcher). You can watch the recordings above without installing anything.
+> Setup downloads and verifies the [scene and frozen policy](docs/artifacts.md) automatically. **A fresh NVIDIA GPU installation still needs verification.**
 >
 > **Use Linux x86-64 with Python 3.11. I recommend a CUDA-compatible NVIDIA GPU for live driving. CPU inference can be much slower than real time.**
 

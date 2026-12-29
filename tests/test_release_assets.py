@@ -62,3 +62,19 @@ class PublicReleaseTests(unittest.TestCase):
             fetch.assert_not_called()
             release.prepare("preview", {"cw7.zip": self.url})
             fetch.assert_called_once()
+
+    def test_resume_parts_and_verify_archive(self):
+        chunks = [self.data[i:i+8] for i in range(0, len(self.data), 8)]
+        manifest = "\n".join(f"{hashlib.sha256(c).hexdigest()}  policy.tar.gz.part-{i:03d}"
+                             for i, c in enumerate(chunks))
+        def transfer(args, stdout):
+            self.assertTrue(args[-1].endswith(".part-001"))
+            stdout.write(chunks[1])
+            return Mock(returncode=0)
+
+        with self.asset.path.open("w+b", buffering=0) as f:
+            f.write(chunks[0] + b"bad")
+            with patch("release_assets.subprocess.run", side_effect=transfer) as fetch:
+                self.asset._assemble(f, self.url + ".part-000", manifest, 8)
+                fetch.assert_called_once()
+        self.asset.verify(self.asset.path)

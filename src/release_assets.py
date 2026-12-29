@@ -23,6 +23,32 @@ class Asset:
             if hashlib.file_digest(stream, "sha256").hexdigest() != self.sha:
                 raise ValueError(f"SHA-256 mismatch for {path}. Keep it aside and retry with a clean copy.")
 
+    def _assemble(self, stream, url, manifest, chunk_size=32 * 1024**2):
+        # Recheck completed chunks and discard only an interrupted or corrupt tail.
+        for index, line in enumerate(manifest.splitlines()):
+            digest, name = line.split()
+            if name != f"{self.path.name}.part-{index:03d}":
+                raise ValueError("Unexpected release part")
+            start = index * chunk_size
+            size = min(chunk_size, self.size - start)
+            stream.seek(start)
+            if hashlib.sha256(stream.read(size)).hexdigest() == digest:
+                continue
+            for attempt in range(3):
+                stream.truncate(start)
+                stream.seek(start)
+                print(f"Downloading {name}", flush=True)
+                result = subprocess.run([
+                    "curl", "-q", "-fsSL", "--proto", "=https", "--connect-timeout", "20",
+                    "--speed-time", "90", "--speed-limit", "1024", "--max-filesize", str(size),
+                    url.rsplit("/", 1)[0] + "/" + name
+                ], stdout=stream)
+                stream.seek(start)
+                if result.returncode == 0 and hashlib.sha256(stream.read(size)).hexdigest() == digest:
+                    break
+            else:
+                raise ValueError(f"Could not verify {name}. Rerun setup to resume.")
+
     def obtain(self, url):
         path = self.path
         if path.exists():
@@ -33,9 +59,13 @@ class Asset:
         part = path.with_name(path.name + ".public.part")
         if path.is_symlink() or part.is_symlink():
             raise ValueError("Unexpected symbolic link")
-        with part.open("ab") as lock:
+        with part.open("a+b", buffering=0) as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            if part.stat().st_size < self.size:
+            if url and url.endswith(".part-000"):
+                if shutil.disk_usage(path.parent).free < self.size - part.stat().st_size + 512 * 1024**2:
+                    raise ValueError("Insufficient download space")
+                self._assemble(lock, url, Path("docs/V2-parts.sha256").read_text())
+            elif part.stat().st_size < self.size:
                 if shutil.disk_usage(path.parent).free < self.size - part.stat().st_size + 512 * 1024**2:
                     raise ValueError("Insufficient download space")
                 print(f"Downloading {path.name} from byte {part.stat().st_size} of {self.size}", flush=True)

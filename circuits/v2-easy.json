@@ -1,0 +1,33 @@
+{
+  "name": "Training S",
+  "difficulty": "easy",
+  "split": "train",
+  "case": {
+    "name": "bends",
+    "level": 1,
+    "kind": "s",
+    "seed": 24,
+    "length": 15,
+    "offset": 0,
+    "heading": 0,
+    "speed": 0.55,
+    "mass": 1,
+    "friction": 1,
+    "steering": 1,
+    "wheelbase": 1,
+    "peak": 0.18,
+    "transition": 1.4,
+    "light": 1,
+    "sun": 0,
+    "surface": false,
+    "texture": false,
+    "stripes": false,
+    "scenery": false,
+    "shadows": false,
+    "brightness": 0,
+    "contrast": 1
+  },
+  "layout": "262b4311645d4944dd48a81b90fa958b6788f37048c7b2231aeb9600a974f5ef",
+  "timeout_s": 55,
+  "cockpit_px": 240
+}

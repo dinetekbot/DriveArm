@@ -1,0 +1,20 @@
+--- a/stress_run.py
++++ b/stress_run.py
+@@ -117,7 +117,7 @@
+     )
+
+
+-def evaluate(c, policy, *, checkpoint=5000, v2_sha256=None):
++def evaluate(c, policy, *, checkpoint=5000, v2_sha256=None, observer=None):
+     road, m, d = scene(c)
+     torch.manual_seed(21)
+     frames = int(np.ceil((c.length / c.speed + 2.5) * 10))
+@@ -146,6 +146,8 @@
+         for tick in range(frames):
+             rgb = drive.observation(renderer, d)
+             rgb = camera(rgb, c)
++            if observer is not None:
++                observer(rgb.copy(), d)
+             if not os.getenv("DRIVEARM_METRICS_ONLY"):
+                 images.append(cv2.imencode(".png", rgb[:, :, ::-1])[1])
+             image = torch.from_numpy(rgb.copy()).permute(2, 0, 1).float() / 255

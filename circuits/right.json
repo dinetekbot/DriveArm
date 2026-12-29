@@ -1,0 +1,33 @@
+{
+  "name": "Right turn",
+  "difficulty": "turn",
+  "split": "eval",
+  "case": {
+    "name": "right",
+    "level": 0,
+    "kind": "right",
+    "seed": 62,
+    "length": 8,
+    "offset": 0,
+    "heading": 0,
+    "speed": 0.55,
+    "mass": 1,
+    "friction": 1,
+    "steering": 1,
+    "wheelbase": 1,
+    "peak": 0.24,
+    "transition": 1,
+    "light": 1,
+    "sun": 0,
+    "surface": false,
+    "texture": false,
+    "stripes": false,
+    "scenery": false,
+    "shadows": false,
+    "brightness": 0,
+    "contrast": 1
+  },
+  "layout": "d7f5824e33fbd34ab935588d9b30b870a8427b172ad26909055b0a9fe7a1ae38",
+  "timeout_s": 35,
+  "cockpit_px": 240
+}

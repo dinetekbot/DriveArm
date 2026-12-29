@@ -1,0 +1,27 @@
+{
+  "name": "Harbour Steps Demo",
+  "difficulty": "hard",
+  "lane_m": 1.7,
+  "direction": "forward",
+  "offset_m": 0,
+  "heading_deg": 0,
+  "speed_mps": 0.55,
+  "padding": 1.15,
+  "cockpit_px": 240,
+  "timeout_s": 240,
+  "curbs": true,
+  "repeat": 3,
+  "segments": [
+    ["straight", 3],
+    ["transition", 1, 0, -0.18181818181818182],
+    ["arc", 5.5, -49.58258554307594],
+    ["transition", 1, -0.18181818181818182, 0],
+    ["transition", 1, 0, 0.2],
+    ["arc", 5, 8.540844097383534],
+    ["transition", 1, 0.2, 0],
+    ["transition", 1, 0, -0.2],
+    ["arc", 5, -68.54084409738354],
+    ["transition", 1, -0.2, 0],
+    ["straight", 1]
+  ]
+}

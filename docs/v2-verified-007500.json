@@ -1,0 +1,20 @@
+{
+  "time": 1797858176.9975011,
+  "step": 7500,
+  "storage": 34119348224,
+  "size": 2599396348,
+  "sha256": {
+    "pretrained_model/config.json": "c09010946fc06bbb33d6e150afde1a0cbbcb0ad592592d339c3d9db3727ee419",
+    "pretrained_model/model.safetensors": "213b4c4475310c2bb908a514539834ca138c5e7faafdf0e5c3a80a3c36235e7e",
+    "pretrained_model/policy_postprocessor.json": "2b78bb742065288df2ec63b0ee35f97a1f6950171cf2272f7e34b1fe3873b17b",
+    "pretrained_model/policy_postprocessor_step_0_unnormalizer_processor.safetensors": "f3d65df4c36614304d036296a077bab0b8014349cc63760364e2f8ee35d493d1",
+    "pretrained_model/policy_preprocessor.json": "ce00c1ecc19d2540d6bb94cc5819d5fb2075ab1a92eee66415d65c65238f27ee",
+    "pretrained_model/policy_preprocessor_step_5_normalizer_processor.safetensors": "f3d65df4c36614304d036296a077bab0b8014349cc63760364e2f8ee35d493d1",
+    "pretrained_model/train_config.json": "0793a82eca1c67af2ace2d47aa9bd2976fcd4010eda6d98f4086e484cdb31f87",
+    "training_state/optimizer_param_groups.json": "70380371412035b295d67d6789ad0cb2afd026deb823414180b3d3dafcda867e",
+    "training_state/optimizer_state.safetensors": "929de2a6b0c82320de414824ea1ccf8c3b5060106a1a851b429ef64b34e7bfdc",
+    "training_state/rng_state.safetensors": "2018aa59065ab599d3ab873789c583e7f5f33eb6863aa85212c53dbd74ce3790",
+    "training_state/scheduler_state.json": "f73aec1408633533b69eab621457b602072cbb29a2ed5d4548a44630f7ea9d79",
+    "training_state/training_step.json": "c61dffd56261fe2ca948f1009b98e6be359a9264d569a5b338d38185725fbd66"
+  }
+}

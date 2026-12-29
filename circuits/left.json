@@ -1,0 +1,33 @@
+{
+  "name": "Left turn",
+  "difficulty": "turn",
+  "split": "eval",
+  "case": {
+    "name": "left",
+    "level": 0,
+    "kind": "left",
+    "seed": 61,
+    "length": 8,
+    "offset": 0,
+    "heading": 0,
+    "speed": 0.55,
+    "mass": 1,
+    "friction": 1,
+    "steering": 1,
+    "wheelbase": 1,
+    "peak": 0.24,
+    "transition": 1,
+    "light": 1,
+    "sun": 0,
+    "surface": false,
+    "texture": false,
+    "stripes": false,
+    "scenery": false,
+    "shadows": false,
+    "brightness": 0,
+    "contrast": 1
+  },
+  "layout": "a59502760082577462e109f979d707f79ea705b5336d8595578c82f83542dc70",
+  "timeout_s": 35,
+  "cockpit_px": 240
+}

@@ -1,0 +1,6 @@
+-r ../requirements.txt
+cyberwave[camera]==0.7.6
+opencv-python-headless==4.14.0.94
+aiortc==1.16.0
+av==16.1.0
+paho-mqtt==2.2.0

@@ -1,0 +1,17 @@
+{
+  "name": "Long Weave",
+  "difficulty": "normal",
+  "split": "eval",
+  "case": {
+    "name": "bends",
+    "level": 1,
+    "kind": "weave",
+    "length": 30,
+    "transition": 1.4,
+    "peak": 0.24,
+    "seed": 4,
+    "speed": 0.55
+  },
+  "timeout_s": 105,
+  "cockpit_px": 240
+}

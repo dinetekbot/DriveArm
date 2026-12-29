@@ -1,0 +1,62 @@
+{
+  "name": "Orchard Square",
+  "difficulty": "hard",
+  "lane_m": 2.4,
+  "direction": "forward",
+  "offset_m": 0,
+  "heading_deg": 0,
+  "speed_mps": 0.55,
+  "padding": 1.15,
+  "cockpit_px": 240,
+  "timeout_s": 240,
+  "curbs": true,
+  "repeat": 4,
+  "segments": [
+    [
+      "straight",
+      3
+    ],
+    [
+      "transition",
+      1.4,
+      0,
+      -0.16666666666666666
+    ],
+    [
+      "arc",
+      6.0,
+      -31.63098478028079
+    ],
+    [
+      "transition",
+      1.4,
+      -0.16666666666666666,
+      0
+    ],
+    [
+      "straight",
+      1.6
+    ],
+    [
+      "transition",
+      1.4,
+      0,
+      -0.16666666666666666
+    ],
+    [
+      "arc",
+      6.0,
+      -31.63098478028079
+    ],
+    [
+      "transition",
+      1.4,
+      -0.16666666666666666,
+      0
+    ],
+    [
+      "straight",
+      3
+    ]
+  ]
+}

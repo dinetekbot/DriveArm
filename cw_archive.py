@@ -1,4 +1,4 @@
-"""Tekbot helper. Create only the verified release tarball and PUT it to Cyberwave storage."""
+"""GPU host helper. Create only the verified release tarball and PUT it to Cyberwave storage."""
 
 import hashlib
 import http.client

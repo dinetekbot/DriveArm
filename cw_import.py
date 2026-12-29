@@ -75,7 +75,7 @@ def upload(url, sha):
     )
 
 
-def run(c, apply):
+def run(c, apply, *, resume_only=False):
     cw.inspect(c)
     api = c.api
     expected = json.loads((ROOT / "archive.json").read_text())
@@ -91,6 +91,12 @@ def run(c, apply):
         else dict(stage="new", sha=sha)
     )
     check(state["sha"] == sha, "Archive changed")
+    if resume_only:
+        check(
+            state["stage"] in ("completed", "imported", "verified")
+            and state.get("attachment"),
+            "No completed attachment. Resume will never upload or use SSH.",
+        )
     models = api.src_app_api_mlmodels_list_mlmodels(limit=1000, _request_timeout=30)
     matches = [m for m in models if m.name == NAME and m.workspace_uuid == cw.WORKSPACE]
     check(len(models) < 1000 and len(matches) <= 1, "Review catalog manually")
@@ -204,11 +210,17 @@ if __name__ == "__main__":
     os.umask(0o077)
     logging.disable(logging.CRITICAL)
     p = argparse.ArgumentParser()
-    p.add_argument("--private-import", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--private-import", action="store_true")
+    mode.add_argument(
+        "--resume-only",
+        action="store_true",
+        help="Register the existing verified attachment only. Never upload or use SSH.",
+    )
     args = p.parse_args()
     try:
         with cw.client() as c:
-            run(c, args.private_import)
+            run(c, args.private_import or args.resume_only, resume_only=args.resume_only)
     except Exception as e:
         print("Stopped", type(e).__name__, getattr(e, "status", None))
         if getattr(e, "status", None) == 403:

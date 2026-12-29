@@ -5,14 +5,17 @@ from io import BytesIO
 import logging
 import os
 from pathlib import Path
+from cw_config import setting
 from zipfile import ZipFile
 
 from steering import SOURCE
 
-ENVIRONMENT = "4b319b6f-864a-4af6-92ab-4b425f5dc0b0"
+ENVIRONMENT = setting("CYBERWAVE_ENVIRONMENT_UUID")
 
 
 def download():
+    if not ENVIRONMENT:
+        raise SystemExit("Set CYBERWAVE_ENVIRONMENT_UUID for remote export")
     from cyberwave import Cyberwave
 
     key = os.environ.get("CYBERWAVE_API_KEY")

@@ -1,5 +1,6 @@
 # Python 3.11 x86_64. Install with uv pip --torch-backend cpu.
 lerobot[smolvla]==0.4.4
+opencv-python-headless==4.12.0.88
 torch==2.9.1+cpu
 torchvision==0.24.1+cpu
 torchcodec==0.9.1

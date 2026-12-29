@@ -2,7 +2,7 @@
 set -euo pipefail
 phase=$1
 shift
-source tekbot-check.sh
+source gpu-check.sh
 export PYTHONPATH="$PWD/cwsrc:$PWD/v2src:$PWD/eval-libs:$PWD" MUJOCO_GL=egl DRIVEARM_METRICS_ONLY=1
 trap 'if [[ -n ${job:-} ]]; then kill -TERM "$job" 2>/dev/null || true; fi' EXIT
 case "$phase" in

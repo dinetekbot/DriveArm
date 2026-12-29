@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DriveArm · How it works</title>
+<style>
+body{margin:0;background:#202124;color:#f3f0e9;font:16px system-ui;display:grid;min-height:100svh;place-content:center}
+video{width:min(100vw,calc((100svh - 64px)*16/9));max-width:1920px;display:block;background:#111}
+nav{padding:16px;display:flex;gap:18px;align-items:center}a{color:#edac69}span{margin-right:auto}
+</style>
+<main>
+<video controls playsinline preload="metadata" aria-label="DriveArm Part II">
+<source src="preview/part2.webm" type="video/webm">
+<source src="preview/part2.mp4" type="video/mp4">
+</video>
+<nav><button type="button">▶ Play with sound</button><span>DRIVEARM &nbsp; / &nbsp; PART II</span><a href="preview/part2.mp3">Audio only</a><a href="preview/part2.mp4" download>Full HD</a></nav>
+</main>
+<script>
+const player=document.querySelector('video');
+document.querySelector('button').onclick=async()=>{
+  player.muted=false;
+  player.volume=1;
+  try {await player.play()} catch {location.href='preview/part2.mp4'}
+};
+</script>
+</html>

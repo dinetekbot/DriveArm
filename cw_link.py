@@ -5,16 +5,17 @@ import os
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
+from cw_config import setting
 
 from cyberwave import Cyberwave
 from cyberwave.manifest.driver_config import (
     JOINT_UPDATE_TOPIC_SLUG as JOINT_UPDATE_TOPIC_SLUG,
 )
 
-WORKSPACE = "fe8ebb75-9a59-457d-8c66-18ef37ef396d"
-ENV = "4b319b6f-864a-4af6-92ab-4b425f5dc0b0"
-TWIN = "4e911c81-12a7-4cd1-860d-5ba34e0b6c51"
-ASSET = "89696429-d5d7-4243-85be-ac0d3c148044"
+WORKSPACE = setting("CYBERWAVE_WORKSPACE_UUID")
+ENV = setting("CYBERWAVE_ENVIRONMENT_UUID")
+TWIN = setting("CYBERWAVE_TWIN_UUID")
+ASSET = setting("CYBERWAVE_ASSET_UUID")
 NAMES = tuple(f"_{i}" for i in range(1, 7))
 
 
@@ -24,6 +25,7 @@ def require(ok, reason):
 
 
 def client():
+    require(all((WORKSPACE, ENV, TWIN, ASSET)), "Configure Cyberwave UUIDs as described in README.md")
     require(version("cyberwave") == "0.7.6", "Use validated Cyberwave SDK 0.7.6")
     if not os.getenv("CYBERWAVE_API_KEY") and Path(".env").is_file():
         for line in Path(".env").read_text().splitlines():

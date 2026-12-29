@@ -232,12 +232,12 @@ def new_scene():
         return (case, *scene(case))
 
 
-def step(case, road, m, d, target):
+def step(case, road, m, d, target, *, audit=False):
     from stress import clearance, t
 
     check(m.opt.disableactuator == 1 << t.TEACHER, "Teaching actuator enabled")
     ramp = np.minimum(case.speed, 0.9 * (d.time + t.DT * np.arange(1, t.HOLD + 1)))
-    r = t.run(m, arm=target[None, :], speed=ramp, data=d, max_speed=case.speed)
+    r = t.run(m, arm=target[None, :], speed=ramp, data=d, max_speed=case.speed, capture_tires=audit)
     gap = float(r["gap"].max())
     check(
         gap < 0.001 and not d.warning.number.any() and np.max(abs(r["angle"])) < 0.7,
@@ -245,12 +245,24 @@ def step(case, road, m, d, target):
     )
     progress, lateral = road.locate(d.qpos[:2])
     margin = float(clearance(road, m, d)[1].min())
+    extra = {}
+    if audit:
+        check(np.all(r["ctrl"][:, :6] == target), "Motor application mismatch")
+        pose = r["tire_pose"][1:]
+        axis = pose[:, :, 2:]
+        corners = np.stack([pose[:, :, :2] + a*.038*axis + b*t.vehicle.TIRE*axis[:, :, ::-1]*[1,-1]
+                            for a in (-1,1) for b in (-1,1)])
+        lateral_tires = road.lateral(corners.reshape(-1,2)).reshape(4,t.HOLD,4)
+        margins = road.width - abs(lateral_tires).max(axis=(0,2))
+        margin = float(margins.min())
+        extra["inside_steps"] = int((margins > 0).sum())
     return dict(
         seconds=d.time,
         progress=float(progress),
         lateral=float(lateral),
         gap_mm=gap * 1000,
         clearance_m=margin,
+        **extra,
         teacher_Nm=float(abs(r["force"][:, -1]).max()),
     )
 

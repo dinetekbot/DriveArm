@@ -45,12 +45,19 @@ def load(folder, device="cpu", tokenizer=None):
     cfg.load_vlm_weights = False
     cfg.vlm_model_name = str(tokenizer.resolve())
     model = SmolVLAPolicy.from_pretrained(folder, config=cfg, strict=True).eval()
+    require(all(p.device.type == device and p.dtype == torch.float32 for p in model.parameters()),
+            "Expected FP32 model parameters on the selected device")
     pre, post = make_pre_post_processors(
         cfg,
         pretrained_path=folder,
         preprocessor_overrides={
             "device_processor": {"device": device},
+            "normalizer_processor": {"device": device},
             "tokenizer_processor": {"tokenizer_name": cfg.vlm_model_name},
+        },
+        postprocessor_overrides={
+            "unnormalizer_processor": {"device": device},
+            "device_processor": {"device": "cpu"},
         },
     )
     require(pre.steps[0].rename_map == MAP, "Missing road camera mapping")
@@ -65,6 +72,9 @@ def predict(bundle, image, state):
         CAM in batch and IMAGE not in batch and batch[CAM].shape == (1, 3, 200, 320),
         "Invalid camera mapping",
     )
+    device = next(model.parameters()).device
+    require(all(x.device == device for x in batch.values() if torch.is_tensor(x)),
+            "Preprocessed tensors and model must share a device")
     model.reset()
     normalized = model.predict_action_chunk(batch)
     actions = post(normalized).cpu()

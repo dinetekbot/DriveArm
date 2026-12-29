@@ -12,6 +12,34 @@ from roads import Road, FINISH, SPLITS, LEGACY, TRAFFIC
 import teaching as t
 
 
+def human_scene(case, split):
+    import stress
+
+    road, m, initial = stress.scene(case, split)
+    # All fresh MjData instances, including calibration passes, start at the same free pose.
+    m.qpos0[:7] = initial.qpos[:7]
+    return road, m
+
+
+def restore(data, m=None):
+    if "scenario_json" not in data:
+        road = Road.restore(data)
+        return road, m if m is not None else t.build(road)
+    import stress
+
+    case = stress.Case(**json.loads(str(data["scenario_json"])))
+    road, model = human_scene(case, str(data["split"]))
+    for key, value in road.metadata().items():
+        hd.require(str(data[key]) == str(value), "Scenario identity mismatch")
+    np.testing.assert_allclose(data["qpos"][0, :7], model.qpos0[:7], atol=1e-9, rtol=0)
+    hd.require(np.max(data["propulsion"]) <= case.speed, "Scenario speed mismatch")
+    return road, model
+
+
+def speed_limit(road):
+    return road.case.speed if hasattr(road, "case") else t.MAX_SPEED
+
+
 def lane_metrics(road, run):
     """Measure both stages independently, including the original v1 acceptance rule."""
     q = run["qpos"]
@@ -22,7 +50,7 @@ def lane_metrics(road, run):
     center = road.lateral(q[:, :2])
     tires = {}
     for name, (side, end) in t.vehicle.CORNERS.items():
-        xy = q[:, :2] + side * t.vehicle.TRACK / 2 * left - end * t.vehicle.BASE / 2 * forward
+        xy = q[:, :2] + side * t.vehicle.TRACK / 2 * left - end * t.vehicle.BASE * (road.case.wheelbase if hasattr(road, "case") else 1) / 2 * forward
         lateral = road.lateral(xy)
         margin = road.width - abs(lateral)
         outside = np.flatnonzero(margin <= 0)
@@ -78,19 +106,33 @@ def gate(stats):
     )
 
 
-def assess(path, m=None):
+def assess(path, m=None, preview=None):
     report = dict(accepted=False)
     actions = None
     try:
         data = hd.load(path)
-        road = Road.restore(data)
+        planned = "demo_id" in data
+        if planned:
+            report.update(demo_id=str(data["demo_id"]), frames=len(data["rgb"]),
+                          trajectory=trajectory(data))
+        road, m = restore(data, m)
         report.update(road.metadata())
-        if m is None:
-            m = t.build(road)
-        runs, _ = t.reproduce(m, data)
+        if planned:
+            from v2 import TARGET
+            plan = json.loads(TARGET.read_text())["demonstrations"][report["demo_id"]]
+            hd.require(road.split == "train" and road.id == plan["layout"]
+                       and json.loads(report["scenario_json"]) == plan["config"], "V2 plan mismatch")
+        finish = getattr(road, "finish", FINISH)
+        if planned:
+            report["calibration"] = "shoulder-delay50ms-5pass"
+        runs, _ = t.reproduce(m, data, max_speed=speed_limit(road), delayed=planned)
         corrected = runs["corrected"]
         actions = hd.labels(data, corrected, "corrected", m)
-        played = t.run(m, arm=actions, speed=data["propulsion"])
+        def show(i, pose, angle):
+            preview(i, pose, angle, data)
+
+        played = t.run(m, arm=actions, speed=data["propulsion"], max_speed=speed_limit(road),
+                       capture_tires=planned, preview=show if preview is not None else None)
         stats = t.metrics(m, data, played)
         json.dumps(stats, allow_nan=False)
         report.update(frames=len(actions), replay=stats)
@@ -100,12 +142,17 @@ def assess(path, m=None):
         hd.verify_replay(played, corrected)
         gate(stats)
         hd.require(
-            require_lane(road, report["teaching_lane"], "teaching") >= FINISH, "Incomplete course"
+            require_lane(road, report["teaching_lane"], "teaching") >= finish, "Incomplete course"
         )
         hd.require(
-            require_lane(road, report["active_lane"], "active replay") >= FINISH - 0.05,
+            require_lane(road, report["active_lane"], "active replay") >= finish - 0.05,
             "Replay short of finish",
         )
+        if planned:
+            from v2 import check_drive
+            hd.require(t.metrics(m, data, data)["limit_violations"] == 0, "Teaching joint limit")
+            for stage, run in (("teaching", data), ("active", played)):
+                check_drive(road, run, report[stage + "_lane"], stage, plan["skill"])
         report["accepted"] = True
     except (ValueError, AssertionError, RuntimeError, KeyError, IndexError, OSError) as exc:
         report["reason"] = str(exc)[:220]
@@ -118,12 +165,16 @@ def save_report(path, report):
     )
 
 
-def register(groups, fingerprints, report, data):
+def trajectory(data):
     # Ignore container timestamps, camera pixels and road tags when checking copies.
     h = hashlib.sha256()
     for key in ("arm_q", "propulsion"):
         h.update(data[key].tobytes())
-    token = h.hexdigest()
+    return h.hexdigest()
+
+
+def register(groups, fingerprints, report, data):
+    token = trajectory(data)
     hd.require(token not in fingerprints, "Duplicate physical trajectory")
     fingerprints.add(token)
     group = groups.setdefault(report["layout"], dict(split=report["split"], episodes=[]))

@@ -1,0 +1,25 @@
+{
+  "name": "Orchard Park Demo",
+  "difficulty": "easy",
+  "lane_m": 1.7,
+  "direction": "forward",
+  "offset_m": 0,
+  "heading_deg": 0,
+  "speed_mps": 0.45,
+  "padding": 1.15,
+  "cockpit_px": 240,
+  "timeout_s": 240,
+  "curbs": true,
+  "repeat": 2,
+  "segments": [
+    ["straight", 5],
+    ["transition", 2, 0, -0.125],
+    ["arc", 8, -75.67605512172942],
+    ["transition", 2, -0.125, 0],
+    ["straight", 3],
+    ["transition", 2, 0, -0.125],
+    ["arc", 8, -75.67605512172942],
+    ["transition", 2, -0.125, 0],
+    ["straight", 3]
+  ]
+}

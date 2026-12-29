@@ -69,23 +69,26 @@ def reference(profile):
     raise ValueError(profile)
 
 
-def run(m, *, wheel=None, arm=None, speed=None, data=None):
+def run(m, *, wheel=None, arm=None, speed=None, data=None, max_speed=MAX_SPEED, capture_tires=False,
+        preview=None, arm_hold=HOLD):
     """Exactly one input. Capture state at t and force over [t,t+DT)."""
     if (wheel is None) == (arm is None):
         raise ValueError("Select exactly one driver")
     teach = wheel is not None
-    n = len(wheel) if teach else len(arm) * HOLD
+    if arm_hold not in (1, HOLD):
+        raise ValueError("Expected 10 Hz targets or an expanded per-step schedule")
+    n = len(wheel) if teach else len(arm) * arm_hold
     if n < HOLD or n % HOLD:
         raise ValueError("Expected complete control intervals")
     if speed is None:
         speed = 0.45 * np.clip(2 * (np.arange(n) * DT - 1.5), 0, 1)
-    if speed.shape != (n,) or not np.all((speed >= 0) & (speed <= MAX_SPEED)):
+    if speed.shape != (n,) or not np.all((speed >= 0) & (speed <= min(max_speed, 0.75))):
         raise ValueError("Invalid propulsion schedule")
     if teach:
         if wheel.shape != (n,) or not np.isfinite(wheel).all() or np.max(abs(wheel)) > 0.32:
             raise ValueError("Invalid teaching reference")
     elif (
-        arm.shape != (n // HOLD, 6)
+        arm.shape != (n // arm_hold, 6)
         or not np.isfinite(arm).all()
         or np.any(arm < m.actuator_ctrlrange[:6, 0])
         or np.any(arm > m.actuator_ctrlrange[:6, 1])
@@ -100,19 +103,29 @@ def run(m, *, wheel=None, arm=None, speed=None, data=None):
     force = np.empty_like(ctrl)
     gap = np.empty(n + 1)
     angle = np.empty(n + 1)
+    extra = {}
+    if capture_tires:
+        tires = [d.geom("rubber_" + name) for name in vehicle.CORNERS]
+        extra["tire_pose"] = np.empty((n + 1, len(tires), 4))
     hinge = d.joint("steering")
     for i in range(n + 1):
         mj.mj_forward(m, d)
         q[i], v[i] = d.qpos, d.qvel
+        if capture_tires:
+            for j, geom in enumerate(tires):
+                extra["tire_pose"][i, j, :2] = geom.xpos[:2]
+                extra["tire_pose"][i, j, 2:] = geom.xmat.reshape(3, 3)[:2, 2]
         gap[i] = np.linalg.norm(d.site("hand_site").xpos - d.site("peg_site").xpos)
         angle[i] = d.sensor("angle").data[0]
+        if preview is not None and i % HOLD == 0:
+            preview(i, q[i].copy(), angle[i])
         if i == n:
             break
         if teach:
             torque = 4 * (wheel[i] - angle[i]) - 0.32 * hinge.qvel[0]
             d.ctrl[-1] = np.clip(torque, -TORQUE, TORQUE)
         else:
-            d.ctrl[:6] = arm[i // HOLD]
+            d.ctrl[:6] = arm[i // arm_hold]
         vehicle.drive(d, d.ctrl[0], speed[i])
         ctrl[i] = d.ctrl
         mj.mj_step(m, d)
@@ -136,6 +149,7 @@ def run(m, *, wheel=None, arm=None, speed=None, data=None):
         gap=gap,
         ctrl=ctrl,
         force=force,
+        **extra,
     )
 
 
@@ -187,12 +201,21 @@ def experiment(m, profile):
     return results, stats
 
 
-def reproduce(m, base):
+def calibration_error(error, delayed):
+    """Attribute wheel response to the preceding command, offline only."""
+    if delayed:
+        # Shift 25 physics samples (50 ms). Extend the last measured error
+        # at the boundary, never wrap future errors to the first command.
+        error = np.pad(error[HOLD // 2:], (0, HOLD // 2), mode="edge")
+    return error[:-1].reshape(-1, HOLD).mean(axis=1)
+
+
+def reproduce(m, base, *, max_speed=MAX_SPEED, delayed=False):
     """Reconstruct active controls from measured future poses, including human drives."""
     results = {"teach": base}
     # Measured state at the right endpoint of each 100 ms interval.
     targets = base["arm_q"][HOLD::HOLD].copy()
-    results["direct"] = run(m, arm=targets, speed=base["propulsion"])
+    results["direct"] = run(m, arm=targets, speed=base["propulsion"], max_speed=max_speed)
     # Offline iterative learning control. Fit the signed shoulder / wheel ratio
     # from this teaching run, then compensate the preceding replay's mean error.
     angle = base["angle"]
@@ -200,10 +223,10 @@ def reproduce(m, base):
         float(angle @ base["arm_q"][:, 0] / (angle @ angle)) if np.max(abs(angle)) > 0.01 else 0.0
     )
     previous = results["direct"]
-    for _ in range(2):
-        error = (angle - previous["angle"])[:-1].reshape(-1, HOLD).mean(axis=1)
+    for _ in range(5 if delayed else 2):
+        error = calibration_error(angle - previous["angle"], delayed)
         targets[:, 0] = np.clip(targets[:, 0] + 0.85 * gain * error, -0.11, 0.11)
-        previous = run(m, arm=targets, speed=base["propulsion"])
+        previous = run(m, arm=targets, speed=base["propulsion"], max_speed=max_speed)
     results["corrected"] = previous
     stats = {key: metrics(m, base, r) for key, r in results.items()}
     stats["teach"]["shoulder_ratio"] = gain

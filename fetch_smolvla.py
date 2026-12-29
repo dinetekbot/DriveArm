@@ -48,6 +48,7 @@ if __name__ == "__main__":
         "processor_config.json",
         "preprocessor_config.json",
         "chat_template.json",
+        "generation_config.json",
         "merges.txt",
         "vocab.json",
     ):

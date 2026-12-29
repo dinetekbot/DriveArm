@@ -15,7 +15,7 @@ case "${1:-help}" in
             source outputs/cw-integration/connection.env
         fi
         ssh -S "${DRIVEARM_SOCKET:?Set SSH control path}" -O check "${DRIVEARM_HOST:?Set SSH destination}"
-        set -- --tekbot --show
+        set -- --remote --show
         ;;
     teach)
         export MUJOCO_GL=egl

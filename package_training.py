@@ -1,4 +1,4 @@
-"""Rebuild the two private Colab files from a verified DriveArm training root."""
+"""Rebuild private Colab and Kaggle files from a verified DriveArm training root."""
 
 import hashlib
 import json
@@ -21,6 +21,7 @@ FILES = (
 SCRIPTS = (
     "requirements-colab.txt",
     "train_colab.py",
+    "recovery.py",
     "drivearm_policy.py",
     "policy_data.py",
     "benchmark_smolvla.py",
@@ -65,7 +66,7 @@ def archive():
     return hashlib.sha256(ARCHIVE.read_bytes()).hexdigest()
 
 
-def notebook(digest):
+def notebook(digest, kaggle=False):
     cells = []
 
     def md(s):
@@ -83,20 +84,27 @@ def notebook(digest):
             )
         )
 
-    md("""# DriveArm · SmolVLA fine-tuning
-Use a fresh **free GPU** runtime. Stop if Google requests payment. Run cells in order.
-Upload only DriveArm-Dataset.zip when prompted. No GitHub login, API key, Hub upload or tracking service.
-The dataset stays in this runtime unless you separately save files. Keep the notebook and outputs private.
-The 5,000-step run requires your confirmation after the smoke test. A free session may end before step 500.
-
-## 1 · Check the accelerator before downloading anything""")
-    code("""import os, sys, shutil, subprocess, hashlib, zipfile, json
+    platform = "Kaggle" if kaggle else "Colab"
+    instructions = (
+        "Keep the notebook and every input private. Enable Internet and Files only persistence before starting. Attach the dataset as a private input. Use an interactive session. Only the first GPU is used."
+        if kaggle
+        else "Upload the private ZIP only when prompted. Drive access requires explicit authorization in section 7."
+    )
+    md(f"""# DriveArm · {platform} resilient SmolVLA training
+{instructions}
+Use a free GPU only. Stop if asked to pay. Every segment requires confirmation.
+The full schedule stays at 5,000 steps. Default pause after one verified checkpoint.
+For export alone, run sections 1–4, 7 and 9. For CPU-only export see docs/guides/TRAINING.md.
+## 1 · Check the accelerator""")
+    code(f"""import os, sys, shutil, subprocess, hashlib, zipfile, json
 from pathlib import Path
+os.environ["CUDA_VISIBLE_DEVICES"]="0"
 if not shutil.which("nvidia-smi") or subprocess.run(["nvidia-smi","-L"]).returncode:
-    raise RuntimeError("No NVIDIA GPU. Select Runtime → Change runtime type → a free GPU, then reconnect.")
-work=Path("/content/drivearm21")
+    raise RuntimeError("No NVIDIA GPU visible. Check accelerator, quota and runtime connection.")
+work=Path("{'/tmp/drivearm21' if kaggle else '/content/drivearm21'}")
 work.mkdir(exist_ok=True)
 os.chdir(work)
+sys.path.insert(0,str(work))
 def command(*args):
     try:
         subprocess.run([str(x) for x in args],check=True)
@@ -104,7 +112,7 @@ def command(*args):
         raise RuntimeError("Stopped. Read the preceding error. Check CUDA, network, disk or batch size before retrying.") from e
 command("nvidia-smi","--query-gpu=name,memory.total,memory.free,driver_version","--format=csv")
 if shutil.disk_usage(".").free < 22*2**30:
-    raise RuntimeError("Use a fresh runtime with at least 22 GiB free disk.")""")
+    print("Low scratch space. Prefer at least 22 GiB free for installation and checkpoints.")""")
     md(
         """## 2 · Install isolated Python 3.11 and pinned libraries
 The code below is embedded so the notebook needs no repository checkout. The virtual environment leaves the notebook kernel untouched."""
@@ -132,7 +140,24 @@ run("-c","import torch, lerobot.scripts.lerobot_train; assert torch.cuda.is_avai
     md(
         "## 3 · Upload the private dataset ZIP\nThe checksum binds this notebook to the validated 24 episodes. No evaluation data is used."
     )
-    code("""from google.colab import files
+    if kaggle:
+        hashes = {n: hashlib.sha256((ROOT / n).read_bytes()).hexdigest() for n in FILES}
+        code(
+            """from recovery import extract_dataset
+DATASET=""  # Optional exact path to ZIP or extracted train root under /kaggle/input
+inputs=Path("/kaggle/input")
+if not DATASET:
+    options=list(inputs.rglob("DriveArm-Dataset.zip"))+[p.parent.parent for p in inputs.rglob("meta/info.json")]
+    if len(options)!=1: raise ValueError("Set DATASET to the private ZIP or extracted training root")
+    DATASET=options[0]
+path=Path(DATASET)
+extract_dataset(path,Path("train"),ZIPHASH if path.is_file() else FILEHASHES)
+print("Training data verified")""".replace("ZIPHASH", repr(digest)).replace(
+                "FILEHASHES", repr(hashes)
+            )
+        )
+    else:
+        code("""from google.colab import files
 import io
 uploaded=files.upload()
 if len(uploaded)!=1:
@@ -172,65 +197,101 @@ if not bench_ok: raise RuntimeError("Complete the benchmark")
 run("train_colab.py","smoke","--batch",BATCH)
 smoke_batch=BATCH""")
     md(
-        """## 7 · Optional recovery storage
-Default is local only. To authorize saving checkpoints to your own Google Drive, change USE_DRIVE to True and accept Google's prompt. Only checkpoints are copied. The free runtime filesystem is ephemeral. Two recent checkpoints are retained per invocation. After a disconnect, rerun sections 1–7 with the same settings and choose RESUME. Use a separate RUN_NAME and a fresh runtime for a new experiment. For a manually saved resume ZIP, upload it through the Files pane to /content and set MANUAL_ZIP to its absolute path."""
+        """## 7 · Authorize recovery before training
+Choose a private run folder. Storage holds the live log and full recovery ZIPs, including optimizer state.
+Set RESUME_FROM only to import a trusted ZIP or a directory containing pretrained_model and training_state.
+Otherwise continue the highest saved step in this folder. Leave the path empty after import.
+This notebook rotates its own archives to retain the latest two after verification. Legacy ZIPs are preserved.
+"""
+        + (
+            "Enable Files only persistence in notebook settings first. Confirm explicitly below. Download backups too. A VM failure can lose unsynced files."
+            if kaggle
+            else "Authorize Drive mounting only if you agree. Use the run name from your previous notebook to look for an old archive."
+        )
+    )
+    storage = (
+        """FILES_PERSISTENCE_CONFIRMED=False
+if not FILES_PERSISTENCE_CONFIRMED:
+    raise RuntimeError("Enable Files only persistence, keep outputs private, then set FILES_PERSISTENCE_CONFIRMED=True")
+destination=Path("/kaggle/working")"""
+        if kaggle
+        else """USE_DRIVE=False
+if not USE_DRIVE: raise RuntimeError("Set USE_DRIVE=True to authorize persistent logs and recovery in Google Drive.")
+from google.colab import drive
+drive.mount("/content/drive")
+destination=Path("/content/drive/MyDrive")"""
     )
     code(
-        """USE_DRIVE=False
-RUN_NAME="drivearm-21"
-RESUME=False
-MANUAL_ZIP=""
+        """from recovery import latest, stream, verify_storage
 backup=None
-if USE_DRIVE:
-    from google.colab import drive
-    drive.mount("/content/drive")
-    if not RUN_NAME.replace("-","").replace("_","").isalnum():
-        raise ValueError("Choose a simple run name")
-    backup=Path("/content/drive/MyDrive")/RUN_NAME
-    backup.mkdir(exist_ok=True)
-local=Path("outputs/drivearm-run/checkpoints/last")
-recovery=sorted(backup.glob("resume-*.zip")) if backup else []
-if MANUAL_ZIP:
-    if USE_DRIVE or not Path(MANUAL_ZIP).is_file():
-        raise RuntimeError("For a manual restore disable Drive and supply your own resume ZIP")
-    recovery=[Path(MANUAL_ZIP)]
-print("Available recovery files",recovery,"Local checkpoint",local.resolve() if local.exists() else None)"""
+RUN_NAME="drivearm-21"
+RESUME_FROM=""
+if not RUN_NAME.replace("-","").replace("_","").isalnum(): raise ValueError("Invalid run name")
+"""
+        + storage
+        + """
+folder=destination/RUN_NAME
+verify_storage(folder)
+backup=folder
+print("Storage verified",backup)
+print("Recovery files",sorted(backup.glob("resume-*.zip")))"""
     )
     md(
-        """## 8 · Start or resume explicitly
-5,000 steps, seed 21, log every 25, save every 500. FP32 preserves the benchmark precision. Frozen weights, one camera and no worker copies limit memory. The vision-language backbone is frozen. The action expert and projections have 99,880,992 trainable parameters. The policy predicts 50 actions (5 s) and deployment executes one (0.1 s) before looking again. Type TRAIN only after checking the preceding results. Interrupting loses work since the last completed checkpoint."""
+        """## 8 · Train one segment
+Select **resume** or deliberately choose **new**. Set SAVE_EVERY to a positive interval and SAVES to the number of checkpoints before pausing (0 continues to 5,000). Keep the original batch on resume. Run this cell again in resume mode to continue.
+FP32, seed 21, log every 25 steps. The vision-language backbone stays frozen. 99,880,992 trainable parameters.
+Each prediction covers 50 actions. Deployment executes one per observation. A crash can lose every update after the last completed archive."""
     )
-    code("""if smoke_batch!=BATCH: raise RuntimeError("Run smoke with this batch first")
-args=["train_colab.py","train","--batch",BATCH]
-if backup: args+=["--backup",backup]
-if recovery and not RESUME:
-    raise RuntimeError("A recovery checkpoint exists. Select RESUME or a new run name.")
-if RESUME:
-    source=recovery[-1] if recovery else local
-    if not source.exists(): raise RuntimeError("Missing checkpoint. Refusing to restart.")
+    confirm = (
+        'CONFIRM=""  # Set to TRAIN for this interactive run\nif CONFIRM!="TRAIN": raise RuntimeError("Training not authorized")'
+        if kaggle
+        else 'if input("Type TRAIN to start this segment: ").strip()!="TRAIN": raise RuntimeError("Training not authorized")'
+    )
+    code(
+        """MODE="resume"
+SAVE_EVERY=250
+SAVES=1
+if backup is None or smoke_batch!=BATCH: raise RuntimeError("Complete smoke and authorize storage first")
+verify_storage(backup)
+args=[py,"-u","train_colab.py","train","--batch",BATCH,"--backup",backup,"--save-every",SAVE_EVERY,"--saves",SAVES]
+if MODE=="resume":
+    source=latest(backup,RESUME_FROM)
+    print("Resume",source)
     args+=["--resume",source]
-if input("Type TRAIN to start or resume on this free GPU: ").strip()!="TRAIN":
-    raise RuntimeError("No training started")
-run(*args)""")
-    md(
-        """## 9 · Inspect and download
-These five observations are from training. Finite, denormalized outputs do not establish generalization or safe steering. This also works for the latest completed intermediate checkpoint. The policy ZIP includes the tokenizer, weights, config, motor contract and both processors. Keep the larger recovery checkpoint for resuming."""
+elif MODE!="new" or RESUME_FROM or list(backup.glob("resume-*.zip")):
+    raise RuntimeError("Choose resume or explicitly start new in an empty run folder.")
+"""
+        + confirm
+        + """
+stream([str(x) for x in args],backup/"training.log")
+RESUME_FROM=""
+"""
     )
-    code("""if not local.exists():
-    if not recovery: raise RuntimeError("No completed checkpoint to export.")
-    run("-c","from train_colab import *; check_final(restore(Path(sys.argv[1])))",recovery[-1])
-else:
-    run("train_colab.py","check")
-files.download("DriveArm-policy.zip")""")
     md(
-        "### Optional manual recovery download\nIf not using Drive, run this after an interruption while still connected. Save this ZIP for a future runtime."
+        """## 9 · Export any completed checkpoint
+Choose a trusted checkpoint path or leave empty for the latest saved step in this run.
+This checks five training frames only. It cannot establish generalization. Keep the full recovery ZIP.
+"""
+        + (
+            "Download DriveArm-policy.zip from the private output folder."
+            if kaggle
+            else "The portable policy will download to your browser."
+        )
     )
-    code("""DOWNLOAD_RECOVERY=False
-if DOWNLOAD_RECOVERY:
-    if not local.exists(): raise RuntimeError("No complete local checkpoint yet")
-    run("-c","from train_colab import *; snapshot((RUN/'checkpoints/last').resolve(),Path('manual'))")
-    files.download(str(sorted(Path("manual").glob("resume-*.zip"))[-1]))""")
-    NOTEBOOK.write_text(
+    code(
+        """EXPORT_FROM=""
+source=latest(backup,EXPORT_FROM or (RESUME_FROM if not list(backup.glob("resume-*.zip")) else ""))
+print("Exporting",source)
+run("train_colab.py","check","--resume",source)
+"""
+        + (
+            'shutil.copyfile("DriveArm-policy.zip",backup/"DriveArm-policy.zip")'
+            if kaggle
+            else 'files.download("DriveArm-policy.zip")'
+        )
+    )
+    output = OUT / "DriveArm-Kaggle.ipynb" if kaggle else NOTEBOOK
+    output.write_text(
         json.dumps(
             dict(
                 nbformat=4,
@@ -246,4 +307,5 @@ if DOWNLOAD_RECOVERY:
 if __name__ == "__main__":
     digest = archive()
     notebook(digest)
+    notebook(digest, kaggle=True)
     print(ARCHIVE, ARCHIVE.stat().st_size, digest, NOTEBOOK)

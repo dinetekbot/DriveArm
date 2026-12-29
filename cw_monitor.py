@@ -375,10 +375,10 @@ def monitor(source, link, show):
 
 @contextmanager
 def source_for(args):
-    if args.tekbot or args.teach:
+    if args.remote or args.teach:
         cmd = (
             ["bash", "cw_run.sh"]
-            if args.tekbot
+            if args.remote
             else [
                 GUI_PYTHON,
                 "-u",
@@ -433,7 +433,7 @@ def check_history(c, link):
 def main():
     parser = argparse.ArgumentParser()
     origin = parser.add_mutually_exclusive_group()
-    origin.add_argument("--tekbot", action="store_true")
+    origin.add_argument("--remote", action="store_true")
     origin.add_argument("--teach", action="store_true")
     origin.add_argument("--file", type=Path, help="Replay a saved simulation feed")
     parser.add_argument(
@@ -487,8 +487,8 @@ def main():
             history=history,
             stats=stats,
             source=done,
-            origin="tekbot"
-            if args.tekbot
+            origin="remote"
+            if args.remote
             else "teach"
             if args.teach
             else "file"

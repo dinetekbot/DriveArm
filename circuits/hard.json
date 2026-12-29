@@ -1,0 +1,25 @@
+{
+  "name": "Harbour Steps",
+  "difficulty": "hard",
+  "lane_m": 1.7,
+  "direction": "forward",
+  "offset_m": 0,
+  "heading_deg": 0,
+  "speed_mps": 0.55,
+  "padding": 1.15,
+  "cockpit_px": 240,
+  "timeout_s": 240,
+  "curbs": true,
+  "repeat": 2,
+  "segments": [
+    ["straight", 3],
+    ["arc", 3.3, -40],
+    ["arc", 3.3, 80],
+    ["arc", 3.3, -40],
+    ["straight", 2],
+    ["arc", 4, -45],
+    ["arc", 3.1, -55],
+    ["arc", 2.65, -80],
+    ["straight", 3]
+  ]
+}

@@ -99,7 +99,8 @@ class Tracker:
 class Camera:
     """Capture and inference never block physics. Discard old samples on a stall."""
 
-    def __init__(self, index):
+    def __init__(self, index, *, min_interval=0.0):
+        self.min_interval = min_interval
         self.latest = None
         self.error = None
         self.stop = threading.Event()
@@ -118,11 +119,16 @@ class Camera:
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
             tracker = Tracker()
+            next_detection = 0.0
             while not self.stop.is_set():
                 ok, image = cap.read()
                 now = time.monotonic()
                 if not ok:
                     raise RuntimeError("Camera disconnected")
+                # Drain the camera continuously so tracking uses fresh frames.
+                if now < next_detection:
+                    continue
+                next_detection = now + self.min_interval
                 frame = cv2.flip(cv2.resize(image, (480, 360)), 1)
                 points = tracker.detect(frame, now)
                 self.latest = (now, frame, points)

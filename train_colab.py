@@ -40,12 +40,12 @@ def dataset():
     )
 
 
-def verify(ds):
+def verify(ds, *, frames=3565, episodes=24):
     require(
-        len(ds) == 3565
+        len(ds) == frames
         and ds.fps == 10
-        and ds.num_episodes == 24
-        and ds.meta.info["splits"] == {"train": "0:24"}
+        and ds.num_episodes == episodes
+        and ds.meta.info["splits"] == {"train": f"0:{episodes}"}
         and ds.meta.info["codebase_version"] == "v3.0",
         "Wrong dataset",
     )
@@ -57,9 +57,9 @@ def verify(ds):
     for key in (STATE, ACTION):
         require(ds.features[key]["names"] == hd.JOINTS, "Wrong motor order")
         values = np.asarray(ds.hf_dataset.select_columns(key).with_format("numpy")[key])
-        require(values.shape == (3565, 6) and np.isfinite(values).all(), "Invalid joint array")
+        require(values.shape == (frames, 6) and np.isfinite(values).all(), "Invalid joint array")
         hd.check_stats(ds, key, values)
-    for i in range(24):
+    for i in range(episodes):
         ep = ds.meta.episodes[i]
         for idx, n in [(ep["dataset_from_index"], 50), (ep["dataset_to_index"] - 1, 1)]:
             row = ds[int(idx)]
@@ -71,7 +71,7 @@ def verify(ds):
                 "Bad frame",
             )
             np.testing.assert_array_equal(row["action_is_pad"].numpy(), np.arange(50) >= n)
-    print("Verified 24 training episodes, 3565 frames, 10 Hz, RGB and six absolute targets.")
+    print(f"Verified {episodes} training episodes, {frames} frames, 10 Hz, RGB and six absolute targets.")
 
 
 def prepare(ds, device):
@@ -139,7 +139,7 @@ def config(batch, smoke=False):
         num_workers=0,
         batch_size=batch,
         save_checkpoint=not smoke,
-        save_freq=500,
+        save_freq=250,
         log_freq=1 if smoke else 25,
         eval_freq=0,
     )
@@ -158,9 +158,9 @@ def describe(net):
     )
 
 
-def preflight(device):
+def preflight(device, **counts):
     ds = dataset()
-    verify(ds)
+    verify(ds, **counts)
     prepare(ds, device)
     model, pre, post = load(INIT, device, VLM)
     describe(model)
@@ -177,29 +177,54 @@ def snapshot(folder, destination):
         for p in folder.rglob("*"):
             if p.is_file():
                 z.write(p, p.relative_to(folder))
+    with zipfile.ZipFile(temp) as check:
+        require(check.testzip() is None, "Checkpoint verification failed")
     temp.replace(final)
     return final
 
 
-def restore(archive):
-    folder = Path("outputs/restored")
+def restore(archive, root=Path("outputs/restored")):
+    folder = root
     # Only restore a ZIP produced by this run. Never follow paths from the trained config.
-    with zipfile.ZipFile(archive) as z:
-        for item in z.namelist():
-            path = Path(item)
-            require(
-                path.parts[0] in ("training_state", "pretrained_model") and ".." not in path.parts,
-                "Invalid recovery archive",
-            )
-        step = json.loads(z.read("training_state/training_step.json"))["step"]
-        folder = folder / str(step)
-        require(isinstance(step, int) and 0 < step <= STEPS and step % 500 == 0, "Unexpected step")
-        folder.mkdir(parents=True, exist_ok=True)
-        z.extractall(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=folder))
+    if archive.is_dir():
+        for name in ("training_state", "pretrained_model"):
+            shutil.copytree(archive / name, folder / name)
+    else:
+        with zipfile.ZipFile(archive) as z:
+            for item in z.namelist():
+                path = Path(item)
+                require(
+                    path.parts[0] in ("training_state", "pretrained_model")
+                    and ".." not in path.parts,
+                    "Invalid recovery archive",
+                )
+            z.extractall(folder)
+    step = json.loads((folder / "training_state/training_step.json").read_text())["step"]
+    require(type(step) is int and 0 < step <= STEPS, "Unexpected step")
+    # Prior sessions stored absolute tokenizer paths on a different host.
+    model = folder / "pretrained_model"
+    if model.is_dir():
+        for name in ("config.json", "train_config.json", "policy_preprocessor.json"):
+            path = model / name
+            obj = json.loads(path.read_text())
+            if name == "policy_preprocessor.json":
+                for node in obj["steps"]:
+                    if node["registry_name"] == "tokenizer_processor":
+                        node["config"]["tokenizer_name"] = str(VLM.resolve())
+            else:
+                policy = obj if name == "config.json" else obj["policy"]
+                policy["vlm_model_name"] = str(VLM.resolve())
+            path.write_text(json.dumps(obj))
     return folder
 
 
-def train(batch, smoke, backup=None, resume=None):
+class SavedSegment(Exception):
+    """Return after a complete save without changing the scheduler horizon."""
+
+
+def train(batch, smoke, backup=None, resume=None, save_every=250, saves=1):
     cfg = config(batch, smoke)
     start = 0
     if resume:
@@ -233,11 +258,27 @@ def train(batch, smoke, backup=None, resume=None):
     else:
         cfg.output_dir = Path(tempfile.mkdtemp()) / "smoke"
 
+    require(1 <= save_every <= STEPS and saves >= 0, "Invalid save interval or segment length")
+    cfg.save_freq = save_every  # Override older 500-step training configs on resume too.
+    print(f"Starting at {start}/{cfg.steps}, checkpoint interval {save_every}", flush=True)
     original = official.update_policy
     saved = official.update_last_checkpoint
     began = None
-    recent = []
+    recent = sorted(
+        p
+        for p in (RUN / "checkpoints").glob("[0-9]" * 6)
+        if p.is_dir() and (p / ".verified").exists()
+    )
     archives = []
+    if backup and (backup / "managed.json").exists():
+        for name in json.loads((backup / "managed.json").read_text()):
+            if (
+                Path(name).name == name
+                and name.startswith("resume-")
+                and name.endswith(".zip")
+                and (backup / name).is_file()
+            ):
+                archives.append(backup / name)
 
     def instrument(metrics, policy, batch, *args, **kwargs):
         nonlocal began
@@ -271,22 +312,36 @@ def train(batch, smoke, backup=None, resume=None):
             )
         return result
 
+    completed = 0
+
     def complete(folder):
+        nonlocal completed
         saved(folder)
         recent.append(folder)
         if backup:
             archives.append(snapshot(folder, backup))
-            print("Drive recovery ready", archives[-1], flush=True)
-            if len(archives) > 2:
+            print("Recovery ready", archives[-1], flush=True)
+            (folder / ".verified").touch()
+            marker = backup / "managed.partial"
+            marker.write_text(json.dumps([p.name for p in archives[-2:]]))
+            marker.replace(backup / "managed.json")
+            while len(archives) > 2:
                 archives.pop(0).unlink()
-        # Only rotate directories created by this invocation.
-        if len(recent) > 2:
+        # Rotate local checkpoints only after the persistent copy has passed CRC checks.
+        if backup and len(recent) > 2:
             shutil.rmtree(recent.pop(0))
+        completed += 1
+        if saves and completed >= saves and int(folder.name) < cfg.steps:
+            raise SavedSegment
 
     official.update_policy = instrument
     official.update_last_checkpoint = complete
     try:
         official.train(cfg)
+    except SavedSegment:
+        print(
+            "Segment complete. Export the current policy or resume from the saved step.", flush=True
+        )
     finally:
         official.update_policy = original
         official.update_last_checkpoint = saved
@@ -303,9 +358,9 @@ def portable(source, output):
         z.writestr("DriveArm/drivearm.json", json.dumps(CONTRACT))
 
 
-def check_final(checkpoint):
+def check_final(checkpoint, device="cuda"):
     folder = checkpoint / "pretrained_model"
-    bundle = load(folder, "cuda", VLM)
+    bundle = load(folder, device, VLM)
     ds = dataset()
     check_processors(*bundle[1:], ds)
     for i in np.linspace(0, len(ds) - 1, 5, dtype=int):
@@ -320,26 +375,50 @@ def check_final(checkpoint):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("phase", choices=["prepare", "smoke", "train", "check"])
+    parser.add_argument(
+        "--cpu", action="store_true", help="Offline export of a saved checkpoint only"
+    )
     parser.add_argument("--batch", type=int, choices=[1, 2, 4], default=4)
+    parser.add_argument("--save-every", type=int, default=250)
+    parser.add_argument("--saves", type=int, default=1)
     parser.add_argument("--backup", type=Path)
     parser.add_argument("--resume", type=Path)
     args = parser.parse_args()
-    require(torch.cuda.is_available(), "No CUDA GPU. Stop and select a free GPU runtime.")
+    if args.cpu:
+        require(args.phase == "check", "CPU mode only supports export")
+        torch.set_num_threads(4)
+    else:
+        require(torch.cuda.is_available(), "No CUDA GPU. Stop and select a free GPU runtime.")
+        print(
+            torch.cuda.get_device_name(),
+            torch.cuda.get_device_properties(0).total_memory / 2**30,
+            "GiB",
+            torch.__version__,
+        )
     torch.manual_seed(SEED)
-    print(
-        torch.cuda.get_device_name(),
-        torch.cuda.get_device_properties(0).total_memory / 2**30,
-        "GiB",
-        torch.__version__,
-    )
     try:
-        if args.phase == "prepare":
-            preflight("cuda")
-        elif args.phase == "check":
-            check_final(args.resume or RUN / "checkpoints/last")
-        else:
-            resume = restore(args.resume) if args.resume and args.resume.is_file() else args.resume
-            train(args.batch, args.phase == "smoke", args.backup, resume)
+        with tempfile.TemporaryDirectory() as tmp:
+            resume = restore(args.resume, Path(tmp)) if args.resume else None
+            if args.phase == "prepare":
+                preflight("cuda")
+            elif args.phase == "check":
+                if args.cpu:
+                    DATA = Path("outputs/lerobot/right-v2-01/train")
+                check_final(resume or RUN / "checkpoints/last", "cpu" if args.cpu else "cuda")
+            else:
+                if args.phase == "train":
+                    require(
+                        args.backup and args.backup.is_dir(),
+                        "Authorize persistent storage before training.",
+                    )
+                train(
+                    args.batch,
+                    args.phase == "smoke",
+                    args.backup,
+                    resume,
+                    args.save_every,
+                    args.saves,
+                )
     except torch.cuda.OutOfMemoryError as exc:
         raise SystemExit(
             "Out of GPU memory. Stop. Retry the smoke test with batch 2 or 1 before a fresh run. Preserve batch size for resume."
